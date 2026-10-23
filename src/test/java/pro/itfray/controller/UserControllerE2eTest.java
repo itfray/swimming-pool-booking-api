@@ -10,8 +10,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import pro.itfray.AbstractE2eTest;
-import pro.itfray.domain.Theme;
-import pro.itfray.domain.User;
+import pro.itfray.domain.user.Theme;
+import pro.itfray.domain.user.User;
 import pro.itfray.repository.UserRepository;
 
 class UserControllerE2eTest extends AbstractE2eTest {
@@ -63,7 +63,7 @@ class UserControllerE2eTest extends AbstractE2eTest {
   @Test
   @DisplayName("Should return a user profile of an existing user")
   void shouldGetExistingUser() {
-    repository.save(new User(UUID.fromString(USER_ID), Theme.BLACK));
+    repository.save(User.builder().uid(UUID.fromString(USER_ID)).theme(Theme.BLACK).build());
 
     given()
         .header("Authorization", "Bearer " + token)

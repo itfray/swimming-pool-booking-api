@@ -64,6 +64,14 @@
       "containerId" : "d0d21520-fa40-4258-82c4-e2c02d72128b",
       "attributes" : { }
     }, {
+      "id" : "1f0b9a8d-1c5f-44a4-a3f8-18eb3cb1e8b2",
+      "name" : "ADMIN",
+      "description" : "Organization administrator",
+      "composite" : false,
+      "clientRole" : false,
+      "containerId" : "d0d21520-fa40-4258-82c4-e2c02d72128b",
+      "attributes" : { }
+    }, {
       "id" : "af12d118-5f7f-444c-9f06-bae83a6f2d3b",
       "name" : "default-roles-test",
       "description" : "${role_default-roles}",
@@ -430,6 +438,29 @@
     "disableableCredentialTypes" : [ ],
     "requiredActions" : [ ],
     "realmRoles" : [ "default-roles-test" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "5d9fef9c-5e8c-4f1e-a0db-87f3a8cbb3b1",
+    "username" : "admin",
+    "firstName" : "Admin",
+    "lastName" : "Admin",
+    "email" : "admin@testmail.com",
+    "emailVerified" : true,
+    "enabled" : true,
+    "createdTimestamp" : 1787045394693,
+    "totp" : false,
+    "credentials" : [ {
+      "id" : "07e8d44c-4c72-4b53-8fa1-32a2dcf9b8b9",
+      "type" : "password",
+      "userLabel" : "Admin password",
+      "createdDate" : 1787045658757,
+      "secretData" : "{\"value\":\"TwaXxLeb29GQRk4hXYqTjzMcNRI2qsdD76tnWoRLXI0=\",\"salt\":\"AoCCZY1STRrkEeL1EkW3Gw==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":5,\"algorithm\":\"argon2\",\"additionalParameters\":{\"hashLength\":[\"32\"],\"memory\":[\"7168\"],\"type\":[\"id\"],\"version\":[\"1.3\"],\"parallelism\":[\"1\"]}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-test", "ADMIN" ],
     "notBefore" : 0,
     "groups" : [ ]
   } ],
