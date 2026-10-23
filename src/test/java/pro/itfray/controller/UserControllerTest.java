@@ -17,10 +17,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import pro.itfray.domain.User;
+import pro.itfray.domain.user.User;
 import pro.itfray.dto.UserProfileDto;
 import pro.itfray.mapper.UserProfileMapper;
-import pro.itfray.service.UserService;
+import pro.itfray.service.user.UserService;
 
 @ExtendWith(MockitoExtension.class)
 class UserControllerTest {
@@ -48,7 +48,7 @@ class UserControllerTest {
   @Test
   @DisplayName("Should create a new user and return HTTP 201 with profile")
   void shouldCreateNewUserAndReturnCreatedProfile() {
-    final var user = new User();
+    final var user = User.builder().build();
     final UUID uid = UUID.fromString(USER_ID);
 
     when(authentication.getName()).thenReturn(USER_ID);
@@ -65,7 +65,7 @@ class UserControllerTest {
   @Test
   @DisplayName("Should return HTTP 200 and user profile when user exists")
   void shouldReturnOkAndUserProfileWhenUserExists() {
-    final var user = new User();
+    final var user = User.builder().build();
     final UUID uid = UUID.fromString(USER_ID);
 
     when(service.get(uid)).thenReturn(Optional.of(user));

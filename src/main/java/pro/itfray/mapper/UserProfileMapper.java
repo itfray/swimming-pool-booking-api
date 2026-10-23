@@ -4,15 +4,16 @@ import java.util.Map;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.mapstruct.Mapper;
+import org.mapstruct.MappingConstants.ComponentModel;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import pro.itfray.domain.User;
+import pro.itfray.domain.user.User;
 import pro.itfray.dto.UserProfileDto;
 
 /** Mapper that converts domain User to UserProfileDto. */
 @NullMarked
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = ComponentModel.SPRING)
 public interface UserProfileMapper {
 
   String USERNAME_CLAIM = "preferred_username";

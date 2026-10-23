@@ -1,0 +1,235 @@
+openapi: 3.0.3
+info:
+  title: Organization API
+  version: 1.0.0
+  description: Organization search and profile endpoints
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: Organization
+    description: Organization search and profile endpoints
+paths:
+  /v1/organizations:
+    get:
+      tags:
+        - Organization
+      summary: List organizations
+      description: Returns organizations visible to the authenticated user. Administrators can view all organizations.
+      operationId: getOrganizations
+      x-spring-paginated: true
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: filter
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            $ref: '#/components/schemas/OrganizationFilterDto'
+        - name: page
+          in: query
+          description: Zero-based page number
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 0
+        - name: size
+          in: query
+          description: Number of organizations per page
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 20
+        - name: sort
+          in: query
+          description: Sorting criteria in property,direction format
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+      responses:
+        '200':
+          description: Organizations retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationPageDto'
+        '401':
+          description: Authentication is required
+  /v1/organizations/{id}:
+    get:
+      tags:
+        - Organization
+      summary: Get organization
+      description: Returns an organization profile when the authenticated user is authorized to view it.
+      operationId: getOrganization
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          description: Organization identifier
+          required: true
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: Organization profile retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationProfileDto'
+        '401':
+          description: Authentication is required
+        '403':
+          description: The user is not authorized to view it
+        '404':
+          description: Organization not found
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    OrganizationFilterDto:
+      type: object
+      description: Optional criteria used to filter organizations
+      properties:
+        name:
+          type: string
+          description: Case-insensitive substring matched against organization names
+    OrganizationPageDto:
+      type: object
+      required:
+        - content
+        - pageable
+        - totalPages
+        - totalElements
+        - last
+        - size
+        - number
+        - sort
+        - numberOfElements
+        - first
+        - empty
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrganizationProfileDto'
+        pageable:
+          $ref: '#/components/schemas/PageableMetadataDto'
+        totalPages:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        last:
+          type: boolean
+        size:
+          type: integer
+          format: int32
+        number:
+          type: integer
+          format: int32
+        sort:
+          $ref: '#/components/schemas/SortMetadataDto'
+        numberOfElements:
+          type: integer
+          format: int32
+        first:
+          type: boolean
+        empty:
+          type: boolean
+    PageableMetadataDto:
+      type: object
+      required:
+        - offset
+        - sort
+        - pageNumber
+        - pageSize
+        - paged
+        - unpaged
+      properties:
+        offset:
+          type: integer
+          format: int64
+        sort:
+          $ref: '#/components/schemas/SortMetadataDto'
+        pageNumber:
+          type: integer
+          format: int32
+        pageSize:
+          type: integer
+          format: int32
+        paged:
+          type: boolean
+        unpaged:
+          type: boolean
+    SortMetadataDto:
+      type: object
+      required:
+        - empty
+        - sorted
+        - unsorted
+      properties:
+        empty:
+          type: boolean
+        sorted:
+          type: boolean
+        unsorted:
+          type: boolean
+    OrganizationProfileDto:
+      type: object
+      required:
+        - id
+        - name
+        - contactEmail
+        - phoneNumber
+        - serviceStreetAddress
+        - serviceCity
+        - servicePostalCode
+        - serviceCountry
+      description: Public profile information for an organization
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Organization identifier
+          example: 1
+        name:
+          type: string
+          description: Organization name
+          example: Pool House
+        contactEmail:
+          type: string
+          description: Organization contact email
+          example: contact@example.com
+        phoneNumber:
+          type: string
+          description: Organization contact phone number
+          example: +1 555 12345
+        serviceStreetAddress:
+          type: string
+          description: Street address of the service location
+          example: 10 Lake Avenue
+        serviceCity:
+          type: string
+          description: City of the service location
+          example: Minsk
+        servicePostalCode:
+          type: string
+          description: Postal code of the service location
+          example: '220000'
+        serviceCountry:
+          type: string
+          description: Country of the service location
+          example: Belarus

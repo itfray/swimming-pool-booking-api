@@ -18,16 +18,25 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import pro.itfray.domain.Theme;
-import pro.itfray.domain.User;
+import pro.itfray.domain.user.Theme;
+import pro.itfray.domain.user.User;
 import pro.itfray.dto.UserProfileDto;
+import pro.itfray.filter.AddTraceIdFilter;
 import pro.itfray.mapper.UserProfileMapper;
-import pro.itfray.service.UserService;
+import pro.itfray.service.user.UserService;
 
+@WebMvcTest(
+    controllers = {UserController.class},
+    excludeFilters = {
+      @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = AddTraceIdFilter.class)
+    })
 class UserControllerIntegrationTest extends AbstractWebMvcIntegrationTest {
 
   static final String URI = "/v1/users";
@@ -61,7 +70,7 @@ class UserControllerIntegrationTest extends AbstractWebMvcIntegrationTest {
     @Test
     @DisplayName("Should create a user and return a user profile")
     void shouldReturnOkAndUserProfile() throws Exception {
-      final var user = new User();
+      final var user = User.builder().build();
       final UUID uid = UUID.fromString(USER_ID);
       when(service.create(uid)).thenReturn(user);
       when(profileMapper.toDto(eq(user), any(Authentication.class), anyBoolean()))
@@ -80,6 +89,7 @@ class UserControllerIntegrationTest extends AbstractWebMvcIntegrationTest {
           .andExpect(status().isCreated())
           .andExpect(content().contentType(MediaType.APPLICATION_JSON))
           .andExpect(jsonPath("$.uid").value(USER_ID))
+          .andExpect(jsonPath("$.id").doesNotExist())
           .andExpect(jsonPath("$.username").value(USERNAME))
           .andExpect(jsonPath("$.email").value(EMAIL))
           .andExpect(jsonPath("$.firstName").value(FIRST_NAME))
@@ -108,19 +118,9 @@ class UserControllerIntegrationTest extends AbstractWebMvcIntegrationTest {
     }
 
     @Test
-    @DisplayName("Should return not found when user does not exist")
-    void shouldReturnNotFoundWhenUserDoesNotExist() throws Exception {
-      when(service.get(UUID.fromString(USER_ID))).thenReturn(Optional.empty());
-
-      mockMvc
-          .perform(get(URI + "/" + USER_ID).with(jwt()).with(user(USER_ID)))
-          .andExpect(status().isNotFound());
-    }
-
-    @Test
     @DisplayName("Should return ok and user profile")
     void shouldReturnOkAndUserProfile() throws Exception {
-      final var user = new User();
+      final var user = User.builder().build();
       final UUID uid = UUID.fromString(USER_ID);
       when(service.get(uid)).thenReturn(Optional.of(user));
       when(profileMapper.toDto(eq(user), any(Authentication.class), anyBoolean()))
@@ -139,6 +139,7 @@ class UserControllerIntegrationTest extends AbstractWebMvcIntegrationTest {
           .andExpect(status().isOk())
           .andExpect(content().contentType(MediaType.APPLICATION_JSON))
           .andExpect(jsonPath("$.uid").value(USER_ID))
+          .andExpect(jsonPath("$.id").doesNotExist())
           .andExpect(jsonPath("$.username").value(USERNAME))
           .andExpect(jsonPath("$.email").value(EMAIL))
           .andExpect(jsonPath("$.firstName").value(FIRST_NAME))

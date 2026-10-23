@@ -71,7 +71,8 @@
       **/PoolBookingApplication.java,
       **/config/SecurityConfig.java,
       **/config/OpenTelemetryConfig*.java,
-      **/config/OpenApiConfig*.java
+      **/config/OpenApiConfig*.java,
+      **/domain/**/*_.java
     </sonar.coverage.exclusions>
   </properties>
 
@@ -154,6 +155,12 @@
       <version>${opentelemetry-logback-appender.version}</version>
     </dependency>
 
+    <!-- Hibernate -->
+    <dependency>
+      <groupId>org.hibernate.orm</groupId>
+      <artifactId>hibernate-processor</artifactId>
+    </dependency>
+
     <!-- PostgreSQL Driver -->
     <dependency>
       <groupId>org.postgresql</groupId>
@@ -176,10 +183,17 @@
       <version>${mapstruct.version}</version>
     </dependency>
 
+    <!-- JSpecify -->
     <dependency>
       <groupId>org.jspecify</groupId>
       <artifactId>jspecify</artifactId>
       <version>${jspecify.version}</version>
+    </dependency>
+
+    <!-- Apache Commons -->
+    <dependency>
+      <groupId>org.apache.commons</groupId>
+      <artifactId>commons-lang3</artifactId>
     </dependency>
 
     <!-- Spring Boot Test -->
@@ -337,10 +351,10 @@
             </excludedClasses>
             <excludedTestClasses>
               <class>pro.itfray.architecture*</class>
-              <class>pro.itfray.*IntegrationTest</class>
-              <class>pro.itfray.*E2eTest</class>
-              <class>pro.itfray.*ApplicationTest</class>
-              <class>pro.itfray.*ContainerizedTest</class>
+              <class>pro.itfray.**.*IntegrationTest</class>
+              <class>pro.itfray.**.*E2eTest</class>
+              <class>pro.itfray.**.*ApplicationTest</class>
+              <class>pro.itfray.**.*ContainerizedTest</class>
             </excludedTestClasses>
           </configuration>
         </plugin>
@@ -371,6 +385,10 @@
               <groupId>org.projectlombok</groupId>
               <artifactId>lombok-mapstruct-binding</artifactId>
               <version>${lombok-mapstruct-binding.version}</version>
+            </path>
+            <path>
+              <groupId>org.hibernate.orm</groupId>
+              <artifactId>hibernate-processor</artifactId>
             </path>
           </annotationProcessorPaths>
         </configuration>
@@ -412,6 +430,7 @@
             <exclude>pro/itfray/**/config/SecurityConfig.*</exclude>
             <exclude>pro/itfray/**/config/OpenTelemetryConfig*.*</exclude>
             <exclude>pro/itfray/**/config/OpenApiConfig*.*</exclude>
+            <exclude>pro/itfray/domain/**/*_.*</exclude>
           </excludes>
           <rules>
             <rule>
@@ -518,6 +537,16 @@
             </goals>
             <configuration>
               <inputSpec>${project.basedir}/src/main/resources/openapi/user.yaml</inputSpec>
+            </configuration>
+          </execution>
+          <execution>
+            <id>organization-api</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+            <configuration>
+              <inputSpec>${project.basedir}/src/main/resources/openapi/organization.yaml</inputSpec>
             </configuration>
           </execution>
         </executions>

@@ -1,9 +1,9 @@
-package pro.itfray.service;
+package pro.itfray.service.user;
 
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.NullMarked;
-import pro.itfray.domain.User;
+import pro.itfray.domain.user.User;
 
 /** Service that provides operations related to users. */
 @NullMarked

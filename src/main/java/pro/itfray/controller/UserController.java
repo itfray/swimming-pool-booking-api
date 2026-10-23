@@ -12,10 +12,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.RestController;
 import pro.itfray.api.UserApi;
-import pro.itfray.domain.User;
+import pro.itfray.domain.user.User;
 import pro.itfray.dto.UserProfileDto;
 import pro.itfray.mapper.UserProfileMapper;
-import pro.itfray.service.UserService;
+import pro.itfray.service.user.UserService;
 
 /** REST controller for user-related endpoints. */
 @Validated
