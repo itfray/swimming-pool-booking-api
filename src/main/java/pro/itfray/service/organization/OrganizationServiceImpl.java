@@ -1,5 +1,7 @@
 package pro.itfray.service.organization;
 
+import io.micrometer.observation.annotation.ObservationKeyValue;
+import io.micrometer.observation.annotation.Observed;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NullMarked;
@@ -27,7 +29,11 @@ public class OrganizationServiceImpl implements OrganizationService {
   private final OrganizationOwnershipService ownershipService;
 
   @Override
-  public Page<Organization> getAll(OrganizationFilter filter, Pageable pageable) {
+  @Observed(name = "organization.get.all")
+  public Page<Organization> getAll(
+      @ObservationKeyValue(value = "name", expression = "name ?: 'none'") OrganizationFilter filter,
+      @ObservationKeyValue(value = "page", expression = "pageNumber")
+      @ObservationKeyValue(value = "size", expression = "pageSize") Pageable pageable) {
     if (pageable.getSort().isUnsorted()) {
       var sort = Sort.by(Order.asc(Organization_.NAME));
       pageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
@@ -42,7 +48,8 @@ public class OrganizationServiceImpl implements OrganizationService {
   }
 
   @Override
-  public Optional<Organization> get(Long id) {
+  @Observed(name = "organization.get")
+  public Optional<Organization> get(@ObservationKeyValue("id") Long id) {
     return organizationRepository.findById(id);
   }
 }
