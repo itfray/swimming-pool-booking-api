@@ -11,6 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Sort.Order;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pro.itfray.domain.organization.Organization;
@@ -49,6 +50,7 @@ public class OrganizationServiceImpl implements OrganizationService {
 
   @Override
   @Observed(name = "organization.get")
+  @PreAuthorize("@organizationOwnershipService.isOwner(#id)")
   public Optional<Organization> get(@ObservationKeyValue("id") Long id) {
     return organizationRepository.findById(id);
   }

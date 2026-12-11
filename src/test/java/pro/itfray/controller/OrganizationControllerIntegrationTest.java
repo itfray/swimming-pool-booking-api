@@ -31,6 +31,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.support.PageableExecutionUtils;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pro.itfray.controller.OrganizationControllerIntegrationTest.MappersTestConfig;
@@ -39,7 +40,6 @@ import pro.itfray.filter.AddTraceIdFilter;
 import pro.itfray.mapper.organization.OrganizationFilterMapper;
 import pro.itfray.mapper.organization.OrganizationPageMapper;
 import pro.itfray.mapper.organization.OrganizationProfileMapper;
-import pro.itfray.service.organization.OrganizationOwnershipService;
 import pro.itfray.service.organization.OrganizationService;
 
 @Import(MappersTestConfig.class)
@@ -74,9 +74,6 @@ class OrganizationControllerIntegrationTest extends AbstractWebMvcIntegrationTes
   @Autowired MockMvc mockMvc;
 
   @MockitoBean OrganizationService service;
-
-  @MockitoBean(name = "organizationOwnershipService")
-  OrganizationOwnershipService organizationOwnershipService;
 
   @Nested
   @DisplayName("Get organizations")
@@ -193,7 +190,6 @@ class OrganizationControllerIntegrationTest extends AbstractWebMvcIntegrationTes
     @Test
     @DisplayName("Should return not found for a missing organization")
     void shouldReturnNotFoundForMissingOrganization() throws Exception {
-      when(organizationOwnershipService.isOwner(99L)).thenReturn(true);
       when(service.get(99L)).thenReturn(Optional.empty());
 
       mockMvc
@@ -205,7 +201,7 @@ class OrganizationControllerIntegrationTest extends AbstractWebMvcIntegrationTes
     @Test
     @DisplayName("Should return forbidden for an inaccessible organization")
     void shouldReturnForbiddenForInaccessibleOrganization() throws Exception {
-      when(organizationOwnershipService.isOwner(1L)).thenReturn(false);
+      when(service.get(1L)).thenThrow(new AccessDeniedException("Organization access denied"));
 
       mockMvc
           .perform(get(URI + "/1").with(jwt()).with(user(USER_UID.toString())))
@@ -216,8 +212,6 @@ class OrganizationControllerIntegrationTest extends AbstractWebMvcIntegrationTes
     @DisplayName("Should return the organization profile for an authorized representative")
     void shouldReturnOrganizationProfileForAuthorizedRepresentative() throws Exception {
       Organization organization = organization("Pool House");
-      when(organizationOwnershipService.isOwner(Objects.requireNonNull(organization.getId())))
-          .thenReturn(true);
       when(service.get(Objects.requireNonNull(organization.getId())))
           .thenReturn(Optional.of(organization));
 

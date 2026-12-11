@@ -22,6 +22,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -112,6 +113,9 @@ class UserControllerIntegrationTest extends AbstractWebMvcIntegrationTest {
     @Test
     @DisplayName("Should return forbidden with an authorization token of an another user")
     void shouldReturnForbiddenWithAuthTokenOfAnotherUser() throws Exception {
+      when(service.get(UUID.fromString(USER_ID)))
+          .thenThrow(new AccessDeniedException("User profile access denied"));
+
       mockMvc
           .perform(get(URI + "/" + USER_ID).with(jwt()).with(user(ANOTHER_USER_ID)))
           .andExpect(status().isForbidden());

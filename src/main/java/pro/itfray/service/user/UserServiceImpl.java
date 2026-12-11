@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import pro.itfray.domain.user.User;
 import pro.itfray.repository.UserRepository;
@@ -50,6 +51,7 @@ public class UserServiceImpl implements UserService {
    * @return optional user
    */
   @Observed(name = "user.get")
+  @PreAuthorize("authentication.name == #uid.toString()")
   public Optional<User> get(@ObservationKeyValue("uid") UUID uid) {
     return repository.findByUid(uid);
   }
