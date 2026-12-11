@@ -1,0 +1,13 @@
+# 02: Enforce pending application limit
+
+**What to build:** Applicants cannot create more than a deployment-configured number of pending applications, while simultaneous submissions and separate applicants are handled correctly.
+
+**Blocked by:** 01 - Submit organization registration
+
+**Status:** ready-for-agent
+
+- [ ] The limit defaults to five pending applications per applicant.
+- [ ] A Spring application property configures the limit per deployment.
+- [ ] Submission beyond the limit returns 409 Conflict.
+- [ ] Concurrent submissions cannot bypass the limit.
+- [ ] Pending counts are independent for different applicants.
