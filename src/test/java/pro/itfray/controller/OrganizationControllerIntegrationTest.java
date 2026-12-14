@@ -27,6 +27,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.support.PageableExecutionUtils;
@@ -162,7 +163,7 @@ class OrganizationControllerIntegrationTest extends AbstractWebMvcIntegrationTes
     void shouldPaginateOrganizations() throws Exception {
       List<Organization> organizations = Collections.singletonList(organization("Gamma Pool"));
 
-      var pageable = Pageable.ofSize(2).withPage(1);
+      var pageable = PageRequest.of(1, 2, Sort.by("name"));
       when(service.getAll(argThat(filter -> filter.getName() == null), eq(pageable)))
           .thenReturn(PageableExecutionUtils.getPage(organizations, pageable, () -> 3L));
 

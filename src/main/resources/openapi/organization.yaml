@@ -18,7 +18,7 @@ paths:
       operationId: getOrganizations
       x-spring-paginated: true
       security:
-        - bearerAuth: []
+        - bearerAuth: [ ]
       parameters:
         - name: filter
           in: query
@@ -51,6 +51,8 @@ paths:
             type: array
             items:
               type: string
+            default:
+              - name,asc
       responses:
         '200':
           description: Organizations retrieved
@@ -68,7 +70,7 @@ paths:
       description: Returns an organization profile when the authenticated user is authorized to view it.
       operationId: getOrganization
       security:
-        - bearerAuth: []
+        - bearerAuth: [ ]
       parameters:
         - name: id
           in: path
