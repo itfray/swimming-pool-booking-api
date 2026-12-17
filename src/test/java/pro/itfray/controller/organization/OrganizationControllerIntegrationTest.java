@@ -1,4 +1,4 @@
-package pro.itfray.controller;
+package pro.itfray.controller.organization;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -35,7 +35,8 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import pro.itfray.controller.OrganizationControllerIntegrationTest.MappersTestConfig;
+import pro.itfray.controller.AbstractWebMvcIntegrationTest;
+import pro.itfray.controller.organization.OrganizationControllerIntegrationTest.MappersTestConfig;
 import pro.itfray.domain.organization.Organization;
 import pro.itfray.filter.AddTraceIdFilter;
 import pro.itfray.mapper.organization.OrganizationFilterMapper;
@@ -89,8 +90,7 @@ class OrganizationControllerIntegrationTest extends AbstractWebMvcIntegrationTes
     @Test
     @DisplayName("Should return ok and an empty page when the user has no organizations")
     void shouldReturnOkAndEmptyPageForUserWithoutOrganizations() throws Exception {
-      when(service.getAll(
-              argThat(filter -> filter.getName() == null), any(Pageable.class)))
+      when(service.getAll(argThat(filter -> filter.getName() == null), any(Pageable.class)))
           .thenReturn(
               PageableExecutionUtils.getPage(
                   Collections.emptyList(), Pageable.unpaged(), () -> 0L));
@@ -109,8 +109,7 @@ class OrganizationControllerIntegrationTest extends AbstractWebMvcIntegrationTes
     void shouldReturnOkAndOrganizationsWithProfileFields() throws Exception {
       Organization organization = organization("Pool House");
       List<Organization> organizations = Collections.singletonList(organization);
-      when(service.getAll(
-              argThat(filter -> filter.getName() == null), any(Pageable.class)))
+      when(service.getAll(argThat(filter -> filter.getName() == null), any(Pageable.class)))
           .thenReturn(PageableExecutionUtils.getPage(organizations, Pageable.unpaged(), () -> 1L));
 
       mockMvc
@@ -139,10 +138,7 @@ class OrganizationControllerIntegrationTest extends AbstractWebMvcIntegrationTes
           List.of(organization("Pool South"), organization("Pool North"));
 
       var pageable = Pageable.unpaged(Sort.by("name").descending());
-      when(service.getAll(
-              argThat(filter ->
-                  "Pool".equals(filter.getName())),
-              any(Pageable.class)))
+      when(service.getAll(argThat(filter -> "Pool".equals(filter.getName())), any(Pageable.class)))
           .thenReturn(PageableExecutionUtils.getPage(organizations, pageable, () -> 2L));
 
       mockMvc
@@ -193,10 +189,7 @@ class OrganizationControllerIntegrationTest extends AbstractWebMvcIntegrationTes
     void shouldReturnNotFoundForMissingOrganization() throws Exception {
       when(service.get(99L)).thenReturn(Optional.empty());
 
-      mockMvc
-          .perform(
-              get(URI + "/99").with(jwt()))
-          .andExpect(status().isNotFound());
+      mockMvc.perform(get(URI + "/99").with(jwt())).andExpect(status().isNotFound());
     }
 
     @Test

@@ -1,4 +1,4 @@
-package pro.itfray.controller;
+package pro.itfray.controller.organization;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,8 +42,7 @@ class OrganizationControllerTest {
 
   @Mock OrganizationProfileMapper profileMapper;
 
-  @InjectMocks
-  OrganizationController controller;
+  @InjectMocks OrganizationController controller;
 
   @Nested
   @DisplayName("Get organizations")

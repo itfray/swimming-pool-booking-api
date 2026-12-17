@@ -1,4 +1,4 @@
-package pro.itfray.controller;
+package pro.itfray.controller.organization;
 
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
