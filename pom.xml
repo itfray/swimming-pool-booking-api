@@ -518,6 +518,7 @@
             <useJakartaEe>true</useJakartaEe>
             <booleanGetterPrefix>is</booleanGetterPrefix>
             <additionalModelTypeAnnotations>@lombok.Generated</additionalModelTypeAnnotations>
+            <additionalEnumTypeAnnotations>@lombok.Generated</additionalEnumTypeAnnotations>
             <generateJsonIncludeAnnotations>false</generateJsonIncludeAnnotations>
             <generateJsonSetterNullsAnnotations>false</generateJsonSetterNullsAnnotations>
           </configOptions>
@@ -547,6 +548,16 @@
             </goals>
             <configuration>
               <inputSpec>${project.basedir}/src/main/resources/openapi/organization.yaml</inputSpec>
+            </configuration>
+          </execution>
+          <execution>
+            <id>organization-registration-api</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+            <configuration>
+              <inputSpec>${project.basedir}/src/main/resources/openapi/organization-registration.yaml</inputSpec>
             </configuration>
           </execution>
         </executions>
