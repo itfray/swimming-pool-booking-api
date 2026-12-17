@@ -1,4 +1,4 @@
-package pro.itfray.controller;
+package pro.itfray.controller.organization;
 
 import static io.restassured.RestAssured.given;
 import static java.util.Objects.requireNonNull;

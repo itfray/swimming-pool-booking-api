@@ -1,0 +1,145 @@
+openapi: 3.0.3
+info:
+  title: Organization Registration API
+  version: 1.0.0
+  description: Organization registration submission endpoint
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: OrganizationRegistration
+    description: Organization registration submission
+paths:
+  /v1/organizations/registrations:
+    post:
+      tags:
+        - OrganizationRegistration
+      summary: Submit organization registration
+      description: Submits an organization registration application for the authenticated user.
+      operationId: submitOrganizationRegistration
+      security:
+        - bearerAuth: [ ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationRegistrationRequestDto'
+      responses:
+        '201':
+          description: Organization registration application submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationRegistrationDto'
+        '400':
+          description: The submitted organization profile is invalid
+        '401':
+          description: Authentication is required
+        '403':
+          description: The authenticated user has no local account
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    OrganizationRegistrationRequestDto:
+      type: object
+      required:
+        - name
+        - contactEmail
+        - phoneNumber
+        - serviceStreetAddress
+        - serviceCity
+        - servicePostalCode
+        - serviceCountry
+      properties:
+        name:
+          type: string
+          minLength: 1
+          pattern: '.*\S.*'
+          maxLength: 255
+          example: Pool House
+        contactEmail:
+          type: string
+          format: email
+          minLength: 1
+          pattern: '.*\S.*'
+          maxLength: 255
+          example: contact@example.com
+        phoneNumber:
+          type: string
+          minLength: 1
+          pattern: '.*\S.*'
+          maxLength: 64
+          example: +1 555 12345
+        serviceStreetAddress:
+          type: string
+          minLength: 1
+          pattern: '.*\S.*'
+          maxLength: 255
+          example: 10 Lake Avenue
+        serviceCity:
+          type: string
+          minLength: 1
+          pattern: '.*\S.*'
+          maxLength: 128
+          example: Minsk
+        servicePostalCode:
+          type: string
+          minLength: 1
+          pattern: '.*\S.*'
+          maxLength: 32
+          example: '220000'
+        serviceCountry:
+          type: string
+          minLength: 1
+          pattern: '.*\S.*'
+          maxLength: 128
+          example: Belarus
+    OrganizationRegistrationDto:
+      type: object
+      required:
+        - id
+        - applicantUid
+        - name
+        - contactEmail
+        - phoneNumber
+        - serviceStreetAddress
+        - serviceCity
+        - servicePostalCode
+        - serviceCountry
+        - status
+        - submittedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        applicantUid:
+          type: string
+          format: uuid
+        name:
+          type: string
+        contactEmail:
+          type: string
+          format: email
+        phoneNumber:
+          type: string
+        serviceStreetAddress:
+          type: string
+        serviceCity:
+          type: string
+        servicePostalCode:
+          type: string
+        serviceCountry:
+          type: string
+        status:
+          type: string
+          enum:
+            - PENDING
+            - APPROVED
+            - REJECTED
+        submittedAt:
+          type: string
+          format: date-time
