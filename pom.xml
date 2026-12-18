@@ -7,7 +7,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.1</version>
+    <version>4.2.0</version>
     <relativePath/>
   </parent>
 
@@ -26,8 +26,8 @@
     <opentelemetry-logback-appender.version>2.28.0-alpha</opentelemetry-logback-appender.version>
 
     <!-- OpenAPI -->
-    <openapi-generator.version>7.26.0</openapi-generator.version>
-    <springdoc-openapi.version>3.2.0</springdoc-openapi.version>
+    <openapi-generator.version>7.28.0</openapi-generator.version>
+    <springdoc-openapi.version>3.3.0</springdoc-openapi.version>
 
     <!-- Lombok -->
     <lombok.version>1.18.42</lombok.version>
@@ -50,8 +50,8 @@
 
     <!-- Maven Plugin -->
     <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
-    <maven-surefire-plugin.version>3.6.0</maven-surefire-plugin.version>
-    <maven-failsafe-plugin.version>3.6.0</maven-failsafe-plugin.version>
+    <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
+    <maven-failsafe-plugin.version>3.7.0</maven-failsafe-plugin.version>
     <maven-site-plugin.version>3.22.0</maven-site-plugin.version>
     <maven-project-info-reports-plugin.version>3.9.0</maven-project-info-reports-plugin.version>
 
@@ -59,12 +59,12 @@
     <jacoco-maven-plugin.version>0.8.15</jacoco-maven-plugin.version>
 
     <!-- PITest -->
-    <pitest.version>1.30.0</pitest.version>
+    <pitest.version>1.31.0</pitest.version>
     <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
 
     <!-- Checkstyle -->
     <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
-    <checkstyle.version>14.3.0</checkstyle.version>
+    <checkstyle.version>14.5.0</checkstyle.version>
 
     <!-- Sonar -->
     <sonar.coverage.exclusions>
