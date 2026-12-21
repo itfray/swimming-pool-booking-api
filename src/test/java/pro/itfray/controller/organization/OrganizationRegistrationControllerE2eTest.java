@@ -5,16 +5,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 
+import io.restassured.response.Response;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
+import lombok.SneakyThrows;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import pro.itfray.AbstractE2eTest;
 import pro.itfray.domain.organization.registration.OrganizationRegistration;
+import pro.itfray.domain.organization.registration.OrganizationRegistrationStatus;
 import pro.itfray.domain.user.User;
 import pro.itfray.repository.UserRepository;
 import pro.itfray.repository.organization.OrganizationRegistrationRepository;
@@ -27,6 +36,19 @@ class OrganizationRegistrationControllerE2eTest extends AbstractE2eTest {
   static final String PASSWORD = "test";
 
   static final UUID USER_UID = UUID.fromString("a4c7e2d6-e7f7-4323-8360-466f1f5c5e26");
+
+  static final String VALID_REQUEST =
+      """
+      {
+        "name": "Pool House",
+        "contactEmail": "pool-house@example.com",
+        "phoneNumber": "+1 555 12345",
+        "serviceStreetAddress": "10 Lake Avenue",
+        "serviceCity": "Minsk",
+        "servicePostalCode": "220000",
+        "serviceCountry": "Belarus"
+      }
+      """;
 
   String token;
 
@@ -98,22 +120,78 @@ class OrganizationRegistrationControllerE2eTest extends AbstractE2eTest {
     given()
         .header("Authorization", "Bearer " + token)
         .contentType("application/json")
-        .body(
-            """
-            {
-              "name": "Pool House",
-              "contactEmail": "pool-house@example.com",
-              "phoneNumber": "+1 555 12345",
-              "serviceStreetAddress": "10 Lake Avenue",
-              "serviceCity": "Minsk",
-              "servicePostalCode": "220000",
-              "serviceCountry": "Belarus"
-            }
-            """)
+        .body(VALID_REQUEST)
         .when()
         .post(URL)
         .then()
         .statusCode(403);
+  }
+
+  @Test
+  @DisplayName("Should reject the sixth pending registration for the same applicant")
+  void shouldEnforcePendingLimit() {
+    user = saveUser(USER_UID);
+
+    for (int submission = 0; submission < 5; submission++) {
+      given()
+          .header("Authorization", "Bearer " + token)
+          .contentType("application/json")
+          .body(VALID_REQUEST)
+          .when()
+          .post(URL)
+          .then()
+          .statusCode(HttpStatus.CREATED.value());
+    }
+
+    given()
+        .header("Authorization", "Bearer " + token)
+        .contentType("application/json")
+        .body(VALID_REQUEST)
+        .when()
+        .post(URL)
+        .then()
+        .statusCode(HttpStatus.CONFLICT.value());
+  }
+
+  @Test
+  @SneakyThrows
+  @DisplayName("Should reject the concurrent registration for the same applicant")
+  void shouldEnforceDefaultPendingLimit() {
+    user = saveUser(USER_UID);
+
+    final var responseStatusCount = new ConcurrentHashMap<Integer, Integer>();
+    ExecutorService executorService = Executors.newFixedThreadPool(6);
+    final var latch = new CountDownLatch(6);
+
+    IntStream.rangeClosed(1, 6)
+        .forEach(i ->
+            executorService.execute(() -> {
+              Response response =
+                  given()
+                      .header("Authorization", "Bearer " + token)
+                      .contentType("application/json")
+                      .body(VALID_REQUEST)
+                      .when()
+                      .post(URL);
+
+              int statusCode = response.getStatusCode();
+              responseStatusCount.merge(statusCode, 1, Integer::sum);
+              latch.countDown();
+            }));
+
+    latch.await();
+    executorService.shutdown();
+
+    assertThat(responseStatusCount)
+        .hasSizeGreaterThan(1)
+        .containsKey(HttpStatus.CREATED.value())
+        .containsKey(HttpStatus.LOCKED.value());
+
+    assertThat(
+            registrationRepository.countByApplicantAndStatus(
+                user, OrganizationRegistrationStatus.PENDING))
+        .as("Concurrent submissions cannot bypass the limit")
+        .isLessThanOrEqualTo(5);
   }
 
   @SuppressWarnings("SameParameterValue")

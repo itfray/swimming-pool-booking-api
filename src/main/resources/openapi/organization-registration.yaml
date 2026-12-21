@@ -37,6 +37,10 @@ paths:
           description: Authentication is required
         '403':
           description: The authenticated user has no local account
+        '409':
+          description: The applicant has reached the pending application limit
+        '423':
+          description: The applicant is creating many concurrent applications in the same time
 components:
   securitySchemes:
     bearerAuth:
