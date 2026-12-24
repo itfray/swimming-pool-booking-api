@@ -20,7 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import pro.itfray.domain.organization.registration.OrganizationRegistration;
 import pro.itfray.domain.organization.registration.OrganizationRegistrationStatus;
 import pro.itfray.domain.user.User;
-import pro.itfray.exception.PendingRegistrationLimitExceededException;
+import pro.itfray.exception.organization.registration.PendingRegistrationLimitExceededException;
 import pro.itfray.repository.UserRepository;
 import pro.itfray.repository.organization.OrganizationRegistrationRepository;
 import pro.itfray.service.user.UserOwnershipService;
