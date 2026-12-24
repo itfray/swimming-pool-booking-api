@@ -1,5 +1,7 @@
 package pro.itfray.controller.organization;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -30,6 +32,8 @@ import pro.itfray.controller.organization.OrganizationRegistrationControllerInte
 import pro.itfray.domain.organization.registration.OrganizationRegistration;
 import pro.itfray.domain.organization.registration.OrganizationRegistrationStatus;
 import pro.itfray.domain.user.User;
+import pro.itfray.exception.organization.registration.PendingRegistrationLimitExceededException;
+import pro.itfray.exception.organization.registration.RegistrationDuringCreationException;
 import pro.itfray.filter.AddTraceIdFilter;
 import pro.itfray.mapper.organization.OrganizationRegistrationMapper;
 import pro.itfray.service.organization.registration.OrganizationRegistrationService;
@@ -167,6 +171,75 @@ class OrganizationRegistrationControllerIntegrationTest extends AbstractWebMvcIn
                   .with(jwt())
                   .with(user(USER_UID.toString())))
           .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Should return the pending registration limit error response")
+    void shouldReturnPendingRegistrationLimitError() throws Exception {
+      when(service.submit(any())).thenThrow(new PendingRegistrationLimitExceededException());
+
+      mockMvc
+          .perform(
+              post(URI)
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(VALID_REQUEST)
+                  .with(jwt())
+                  .with(user(USER_UID.toString())))
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.timestamp").isNotEmpty())
+          .andExpect(
+              jsonPath("$.error")
+                  .value("The applicant has reached the pending organization registration limit"))
+          .andExpect(jsonPath("$.path").value(URI))
+          .andExpect(jsonPath("$.fields").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("Should return the concurrent registration error response")
+    void shouldReturnRegistrationDuringCreationError() throws Exception {
+      when(service.submit(any()))
+          .thenThrow(new RegistrationDuringCreationException(new IllegalStateException()));
+
+      mockMvc
+          .perform(
+              post(URI)
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(VALID_REQUEST)
+                  .with(jwt())
+                  .with(user(USER_UID.toString())))
+          .andExpect(status().isLocked())
+          .andExpect(jsonPath("$.timestamp").isNotEmpty())
+          .andExpect(
+              jsonPath("$.error")
+                  .value(
+                      "The applicant is creating many concurrent applications in the same time"))
+          .andExpect(jsonPath("$.path").value(URI))
+          .andExpect(jsonPath("$.fields").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("Should return validation errors grouped by field")
+    void shouldReturnValidationErrorsGroupedByField() throws Exception {
+      mockMvc
+          .perform(
+              post(URI)
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(
+                      VALID_REQUEST.replace(
+                          "\"serviceCity\": \"Minsk\"", "\"serviceCity\": \"\""))
+                  .with(jwt())
+                  .with(user(USER_UID.toString())))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.timestamp").isNotEmpty())
+          .andExpect(jsonPath("$.error").value("Validation failed"))
+          .andExpect(jsonPath("$.path").value(URI))
+          .andExpect(jsonPath("$.fields.length()").value(1))
+          .andExpect(jsonPath("$.fields[0].name").value("serviceCity"))
+          .andExpect(
+              jsonPath("$.fields[0].errors")
+                  .value(
+                      containsInAnyOrder(
+                          "must match \".*\\S.*\"", "size must be between 1 and 128")));
     }
   }
 
