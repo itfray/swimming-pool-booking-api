@@ -33,14 +33,26 @@ paths:
                 $ref: '#/components/schemas/OrganizationRegistrationDto'
         '400':
           description: The submitted organization profile is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDto'
         '401':
           description: Authentication is required
         '403':
           description: The authenticated user has no local account
         '409':
-          description: The applicant has reached the pending application limit
+          description: The applicant has reached the pending organization registration limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDto'
         '423':
           description: The applicant is creating many concurrent applications in the same time
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDto'
 components:
   securitySchemes:
     bearerAuth:
@@ -147,3 +159,48 @@ components:
         submittedAt:
           type: string
           format: date-time
+    ErrorDto:
+      type: object
+      description: Standard API error response.
+      required:
+        - timestamp
+        - status
+        - error
+        - path
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-10-22T10:41:29.469Z"
+        status:
+          type: integer
+          format: int32
+          example: 500
+        error:
+          type: string
+          example: Internal Server Error
+        path:
+          type: string
+          example: "/v1/users"
+        fields:
+          type: array
+          description: Validation errors grouped by request field.
+          items:
+            $ref: '#/components/schemas/ValidationFieldErrorDto'
+    ValidationFieldErrorDto:
+      type: object
+      description: Validation errors associated with one request field.
+      required:
+        - name
+        - errors
+      properties:
+        name:
+          type: string
+          example: serviceCity
+        errors:
+          type: array
+          items:
+            type: string
+          example:
+            - 'must match ".*\S.*"'
+            - size must be between 1 and 128

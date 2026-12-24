@@ -11,8 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 import pro.itfray.domain.organization.registration.OrganizationRegistration;
 import pro.itfray.domain.organization.registration.OrganizationRegistrationStatus;
 import pro.itfray.domain.user.User;
-import pro.itfray.exception.PendingRegistrationLimitExceededException;
-import pro.itfray.exception.RegistrationDuringCreationException;
+import pro.itfray.exception.organization.registration.PendingRegistrationLimitExceededException;
+import pro.itfray.exception.organization.registration.RegistrationDuringCreationException;
 import pro.itfray.repository.organization.OrganizationRegistrationRepository;
 import pro.itfray.service.user.UserOwnershipService;
 
