@@ -33,9 +33,12 @@ class OrganizationRegistrationControllerE2eTest extends AbstractE2eTest {
   static final String URL = "/v1/organizations/registrations";
 
   static final String USERNAME = "test";
+  static final String ADMIN_USERNAME = "admin";
   static final String PASSWORD = "test";
+  static final String ADMIN_PASSWORD = "test";
 
   static final UUID USER_UID = UUID.fromString("a4c7e2d6-e7f7-4323-8360-466f1f5c5e26");
+  static final UUID OTHER_USER_UID = UUID.fromString("3a7e327c-b2b4-4894-9cd3-16426b25e970");
 
   static final String VALID_REQUEST =
       """
@@ -154,6 +157,120 @@ class OrganizationRegistrationControllerE2eTest extends AbstractE2eTest {
   }
 
   @Test
+  @DisplayName("Should list only applications owned by the authenticated applicant")
+  void shouldListOnlyOwnedApplications() {
+    user = saveUser(USER_UID);
+    User otherUser = saveUser(OTHER_USER_UID);
+    saveRegistration(user, "Owned Pool", OrganizationRegistrationStatus.PENDING,
+        LocalDateTime.parse("2026-12-16T10:00:00"));
+    saveRegistration(otherUser, "Other Pool", OrganizationRegistrationStatus.PENDING,
+        LocalDateTime.parse("2026-12-16T11:00:00"));
+
+    given()
+        .header("Authorization", "Bearer " + token)
+        .queryParam("page", 0)
+        .queryParam("size", 20)
+        .queryParam("sort", "submittedAt,desc")
+        .when()
+        .get(URL)
+        .then()
+        .statusCode(200)
+        .body("content.size()", equalTo(1))
+        .body("content[0].applicantUid", equalTo(USER_UID.toString()))
+        .body("content[0].name", equalTo("Owned Pool"))
+        .body("totalElements", equalTo(1));
+  }
+
+  @Test
+  @DisplayName("Should filter applications and return the newest application first")
+  void shouldFilterAndSortApplications() {
+    user = saveUser(USER_UID);
+    saveRegistration(user, "Old Pool", OrganizationRegistrationStatus.PENDING,
+        LocalDateTime.parse("2026-12-16T09:00:00"));
+    saveRegistration(user, "Pool House", OrganizationRegistrationStatus.APPROVED,
+        LocalDateTime.parse("2026-12-16T10:00:00"));
+
+    given()
+        .header("Authorization", "Bearer " + token)
+        .queryParam("name", "Pool")
+        .queryParam("status", "APPROVED")
+        .queryParam("sort", "submittedAt,desc")
+        .when()
+        .get(URL)
+        .then()
+        .statusCode(200)
+        .body("content.size()", equalTo(1))
+        .body("content[0].name", equalTo("Pool House"))
+        .body("content[0].status", equalTo("APPROVED"));
+  }
+
+  @Test
+  @DisplayName("Should allow owned detail and deny detail for another applicant")
+  void shouldEnforceRegistrationDetailOwnership() {
+    user = saveUser(USER_UID);
+    User otherUser = saveUser(OTHER_USER_UID);
+    OrganizationRegistration owned =
+        saveRegistration(user, "Owned Pool", OrganizationRegistrationStatus.PENDING,
+            LocalDateTime.parse("2026-12-16T10:00:00"));
+    OrganizationRegistration foreign =
+        saveRegistration(otherUser, "Other Pool", OrganizationRegistrationStatus.PENDING,
+            LocalDateTime.parse("2026-12-16T11:00:00"));
+
+    given()
+        .header("Authorization", "Bearer " + token)
+        .when()
+        .get(URL + "/" + owned.getId())
+        .then()
+        .statusCode(200)
+        .body("applicantUid", equalTo(USER_UID.toString()))
+        .body("name", equalTo("Owned Pool"));
+
+    given()
+        .header("Authorization", "Bearer " + token)
+        .when()
+        .get(URL + "/" + foreign.getId())
+        .then()
+        .statusCode(403);
+
+    given()
+        .header("Authorization", "Bearer " + token)
+        .when()
+        .get(URL + "/404")
+        .then()
+        .statusCode(404);
+  }
+
+  @Test
+  @DisplayName("Should allow administrators to list and view applications across applicants")
+  void shouldAllowAdministratorToListAndViewApplications() {
+    User firstUser = saveUser(USER_UID);
+    User secondUser = saveUser(OTHER_USER_UID);
+    saveRegistration(firstUser, "First Pool", OrganizationRegistrationStatus.PENDING,
+        LocalDateTime.parse("2026-12-16T10:00:00"));
+    OrganizationRegistration second =
+        saveRegistration(secondUser, "Second Pool", OrganizationRegistrationStatus.APPROVED,
+            LocalDateTime.parse("2026-12-16T11:00:00"));
+    String adminToken = getToken(ADMIN_USERNAME, ADMIN_PASSWORD);
+
+    given()
+        .header("Authorization", "Bearer " + adminToken)
+        .when()
+        .get(URL)
+        .then()
+        .statusCode(200)
+        .body("content.size()", equalTo(2));
+
+    given()
+        .header("Authorization", "Bearer " + adminToken)
+        .when()
+        .get(URL + "/" + second.getId())
+        .then()
+        .statusCode(200)
+        .body("applicantUid", equalTo(OTHER_USER_UID.toString()))
+        .body("name", equalTo("Second Pool"));
+  }
+
+  @Test
   @SneakyThrows
   @DisplayName("Should reject the concurrent registration for the same applicant")
   void shouldEnforceDefaultPendingLimit() {
@@ -197,6 +314,26 @@ class OrganizationRegistrationControllerE2eTest extends AbstractE2eTest {
   @SuppressWarnings("SameParameterValue")
   private User saveUser(UUID uid) {
     return userRepository.saveAndFlush(User.builder().uid(uid).build());
+  }
+
+  private OrganizationRegistration saveRegistration(
+      User applicant,
+      String name,
+      OrganizationRegistrationStatus status,
+      LocalDateTime submittedAt) {
+    return registrationRepository.saveAndFlush(
+        OrganizationRegistration.builder()
+            .applicant(applicant)
+            .name(name)
+            .contactEmail(name.toLowerCase().replace(" ", "-") + "@example.com")
+            .phoneNumber("+1 555 12345")
+            .serviceStreetAddress("10 Lake Avenue")
+            .serviceCity("Minsk")
+            .servicePostalCode("220000")
+            .serviceCountry("Belarus")
+            .status(status)
+            .submittedAt(submittedAt)
+            .build());
   }
 
   private void clear() {

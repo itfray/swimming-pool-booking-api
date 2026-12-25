@@ -67,7 +67,7 @@ class OrganizationServiceImplTest {
       Page<Organization> page = new PageImpl<>(emptyList());
       Specification<Organization> visibilitySpecification =
           (organization, query, criteriaBuilder) -> criteriaBuilder.conjunction();
-      when(ownershipService.getOwnershipSpecification()).thenReturn(visibilitySpecification);
+      when(ownershipService.getOwnerScope()).thenReturn(visibilitySpecification);
       when(organizationRepository.findAll(
               org.mockito.ArgumentMatchers.<Specification<Organization>>any(), eq(pageable)))
           .thenReturn(page);
@@ -84,7 +84,7 @@ class OrganizationServiceImplTest {
     void shouldPreserveRequestedSort() {
       Pageable pageable = PageRequest.of(0, 10, Sort.by(Organization_.NAME).descending());
       Page<Organization> page = new PageImpl<>(emptyList(), pageable, 0);
-      when(ownershipService.getOwnershipSpecification())
+      when(ownershipService.getOwnerScope())
           .thenReturn((organization, query, criteriaBuilder) -> criteriaBuilder.conjunction());
       when(organizationRepository.findAll(
               org.mockito.ArgumentMatchers.<Specification<Organization>>any(), eq(pageable)))

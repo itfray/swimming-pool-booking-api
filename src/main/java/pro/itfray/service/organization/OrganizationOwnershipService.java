@@ -1,25 +1,20 @@
 package pro.itfray.service.organization;
 
-import java.util.Objects;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import pro.itfray.domain.organization.Organization;
 import pro.itfray.repository.organization.OrganizationRepository;
 import pro.itfray.repository.organization.UserOrganizationMembershipRepository;
+import pro.itfray.service.ownership.AbstractOwnershipService;
 
 /** Resolves the current caller's organization access scope. */
 @Service
 @NullMarked
 @RequiredArgsConstructor
-public class OrganizationOwnershipService {
-
-  private static final String ROLE_ADMIN = "ROLE_ADMIN";
+public class OrganizationOwnershipService extends AbstractOwnershipService {
 
   private final UserOrganizationMembershipRepository membershipRepository;
 
@@ -28,7 +23,7 @@ public class OrganizationOwnershipService {
    *
    * @return an unrestricted specification for admins or a membership specification otherwise
    */
-  public Specification<Organization> getOwnershipSpecification() {
+  public Specification<Organization> getOwnerScope() {
     Authentication authentication = currentAuthentication();
     if (isAdmin(authentication)) {
       return (organization, query, criteriaBuilder) -> criteriaBuilder.conjunction();
@@ -47,19 +42,5 @@ public class OrganizationOwnershipService {
     return isAdmin(authentication)
         || membershipRepository.existsByOrganizationIdAndUserUid(
             organizationId, getUserUid(authentication));
-  }
-
-  private Authentication currentAuthentication() {
-    return Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication());
-  }
-
-  private boolean isAdmin(Authentication authentication) {
-    return authentication.getAuthorities().stream()
-        .map(GrantedAuthority::getAuthority)
-        .anyMatch(ROLE_ADMIN::equals);
-  }
-
-  private UUID getUserUid(Authentication authentication) {
-    return UUID.fromString(authentication.getName());
   }
 }

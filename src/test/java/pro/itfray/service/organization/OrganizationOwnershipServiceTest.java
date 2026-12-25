@@ -38,7 +38,7 @@ class OrganizationOwnershipServiceTest {
   void shouldCreateRepresentativeVisibilitySpecification() {
     authenticate(USER_UID, false);
 
-    assertThat(ownershipService.getOwnershipSpecification()).isNotNull();
+    assertThat(ownershipService.getOwnerScope()).isNotNull();
   }
 
   @Test
@@ -46,7 +46,7 @@ class OrganizationOwnershipServiceTest {
   void shouldCreateAdministratorVisibilitySpecification() {
     authenticate(USER_UID, true);
 
-    assertThat(ownershipService.getOwnershipSpecification()).isNotNull();
+    assertThat(ownershipService.getOwnerScope()).isNotNull();
     verifyNoInteractions(membershipRepository);
   }
 

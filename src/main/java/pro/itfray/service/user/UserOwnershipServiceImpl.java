@@ -1,21 +1,21 @@
 package pro.itfray.service.user;
 
-import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import pro.itfray.domain.user.User;
 import pro.itfray.repository.UserRepository;
+import pro.itfray.service.ownership.AbstractOwnershipService;
 
 /** Checks whether authenticated identities have local user accounts. */
-@Service("userOwnershipService")
+@Service
 @NullMarked
 @RequiredArgsConstructor
-public class UserOwnershipServiceImpl implements UserOwnershipService {
+public class UserOwnershipServiceImpl extends AbstractOwnershipService
+    implements UserOwnershipService {
 
   private final UserRepository userRepository;
 
@@ -26,9 +26,5 @@ public class UserOwnershipServiceImpl implements UserOwnershipService {
     return userRepository
         .findByUid(uid)
         .orElseThrow(() -> new AccessDeniedException("Authenticated user has no local account"));
-  }
-
-  private Authentication currentAuthentication() {
-    return Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication());
   }
 }
