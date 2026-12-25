@@ -6,12 +6,15 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -24,7 +27,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.support.PageableExecutionUtils;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pro.itfray.controller.AbstractWebMvcIntegrationTest;
@@ -35,7 +42,9 @@ import pro.itfray.domain.user.User;
 import pro.itfray.exception.organization.registration.PendingRegistrationLimitExceededException;
 import pro.itfray.exception.organization.registration.RegistrationDuringCreationException;
 import pro.itfray.filter.AddTraceIdFilter;
+import pro.itfray.mapper.organization.OrganizationRegistrationFilterMapper;
 import pro.itfray.mapper.organization.OrganizationRegistrationMapper;
+import pro.itfray.mapper.organization.OrganizationRegistrationPageMapper;
 import pro.itfray.service.organization.registration.OrganizationRegistrationService;
 
 @Import(MappersTestConfig.class)
@@ -67,6 +76,16 @@ class OrganizationRegistrationControllerIntegrationTest extends AbstractWebMvcIn
     @Bean
     OrganizationRegistrationMapper organizationRegistrationMapper() {
       return Mappers.getMapper(OrganizationRegistrationMapper.class);
+    }
+
+    @Bean
+    OrganizationRegistrationFilterMapper organizationRegistrationFilterMapper() {
+      return Mappers.getMapper(OrganizationRegistrationFilterMapper.class);
+    }
+
+    @Bean
+    OrganizationRegistrationPageMapper organizationRegistrationPageMapper() {
+      return Mappers.getMapper(OrganizationRegistrationPageMapper.class);
     }
   }
 
@@ -240,6 +259,87 @@ class OrganizationRegistrationControllerIntegrationTest extends AbstractWebMvcIn
                   .value(
                       containsInAnyOrder(
                           "must match \".*\\S.*\"", "size must be between 1 and 128")));
+    }
+  }
+
+  @Nested
+  @DisplayName("Get organization registrations")
+  class GetOrganizationRegistrations {
+
+    @Test
+    @DisplayName("Should return unauthorized without an authorization token")
+    void shouldReturnUnauthorizedWithoutAuthToken() throws Exception {
+      mockMvc.perform(get(URI)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Should return a filtered and paginated registration page")
+    void shouldReturnRegistrationPage() throws Exception {
+      Pageable pageable = PageRequest.of(1, 2);
+      when(service.getAll(argThat(filter -> "Pool".equals(filter.getName())), any(Pageable.class)))
+          .thenReturn(
+              PageableExecutionUtils.getPage(
+                  Collections.singletonList(registration()), pageable, () -> 3L));
+
+      mockMvc
+          .perform(
+              get(URI)
+                  .queryParam("name", "Pool")
+                  .queryParam("page", "1")
+                  .queryParam("size", "2")
+                  .queryParam("sort", "submittedAt,desc")
+                  .with(jwt())
+                  .with(user(USER_UID.toString())))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.content.length()").value(1))
+          .andExpect(jsonPath("$.content[0].applicantUid").value(USER_UID.toString()))
+          .andExpect(jsonPath("$.content[0].name").value("Pool House"))
+          .andExpect(jsonPath("$.number").value(1))
+          .andExpect(jsonPath("$.size").value(2))
+          .andExpect(jsonPath("$.totalElements").value(3));
+    }
+
+    @Test
+    @DisplayName("Should return an owned registration application")
+    void shouldReturnOwnedRegistration() throws Exception {
+      when(service.get(1L)).thenReturn(Optional.of(registration()));
+
+      mockMvc
+          .perform(
+              get(URI + "/1")
+                  .with(jwt())
+                  .with(user(USER_UID.toString())))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.id").value(1L))
+          .andExpect(jsonPath("$.applicantUid").value(USER_UID.toString()))
+          .andExpect(jsonPath("$.name").value("Pool House"));
+    }
+
+    @Test
+    @DisplayName("Should return forbidden for another applicant's registration")
+    void shouldReturnForbiddenForForeignRegistration() throws Exception {
+      when(service.get(1L))
+          .thenThrow(new AccessDeniedException("Another applicant's registration"));
+
+      mockMvc
+          .perform(
+              get(URI + "/1")
+                  .with(jwt())
+                  .with(user(USER_UID.toString())))
+          .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Should return not found for an unknown registration")
+    void shouldReturnNotFoundForUnknownRegistration() throws Exception {
+      when(service.get(404L)).thenReturn(Optional.empty());
+
+      mockMvc
+          .perform(
+              get(URI + "/404")
+                  .with(jwt())
+                  .with(user(USER_UID.toString())))
+          .andExpect(status().isNotFound());
     }
   }
 

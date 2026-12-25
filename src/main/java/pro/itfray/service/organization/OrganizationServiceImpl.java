@@ -33,7 +33,7 @@ public class OrganizationServiceImpl implements OrganizationService {
       @ObservationKeyValue(value = "size", expression = "pageSize") Pageable pageable) {
     Specification<Organization> specification =
         ownershipService
-            .getOwnershipSpecification()
+            .getOwnerScope()
             .and(OrganizationRepository.nameContainsIgnoreCase(filter.getName()));
 
     return organizationRepository.findAll(specification, pageable);

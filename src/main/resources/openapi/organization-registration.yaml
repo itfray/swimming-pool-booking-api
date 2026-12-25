@@ -10,6 +10,58 @@ tags:
     description: Organization registration submission
 paths:
   /v1/organizations/registrations:
+    get:
+      tags:
+        - OrganizationRegistration
+      summary: List organization registration applications
+      description: Returns applications visible to the authenticated user. Administrators can view every applicant's applications.
+      operationId: getOrganizationRegistrations
+      x-spring-paginated: true
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: filter
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            $ref: '#/components/schemas/OrganizationRegistrationFilterDto'
+        - name: page
+          in: query
+          description: Zero-based page number
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 0
+        - name: size
+          in: query
+          description: Number of applications per page
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 20
+        - name: sort
+          in: query
+          description: Sorting criteria in property,direction format
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+            default:
+              - submittedAt,desc
+      responses:
+        '200':
+          description: Organization registration applications retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationRegistrationPageDto'
+        '401':
+          description: Authentication is required
     post:
       tags:
         - OrganizationRegistration
@@ -53,6 +105,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorDto'
+  /v1/organizations/registrations/{id}:
+    get:
+      tags:
+        - OrganizationRegistration
+      summary: Get organization registration application
+      description: Returns an application to its applicant or to an administrator.
+      operationId: getOrganizationRegistration
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: id
+          in: path
+          description: Organization registration application identifier
+          required: true
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: Organization registration application retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationRegistrationDto'
+        '401':
+          description: Authentication is required
+        '403':
+          description: The authenticated user is not authorized to view the application
+        '404':
+          description: Organization registration application not found
 components:
   securitySchemes:
     bearerAuth:
@@ -60,6 +143,112 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    OrganizationRegistrationFilterDto:
+      type: object
+      description: Optional criteria used to filter organization registration applications
+      properties:
+        status:
+          type: string
+          enum:
+            - PENDING
+            - APPROVED
+            - REJECTED
+        name:
+          type: string
+        contactEmail:
+          type: string
+        phoneNumber:
+          type: string
+        serviceStreetAddress:
+          type: string
+        serviceCity:
+          type: string
+        servicePostalCode:
+          type: string
+        serviceCountry:
+          type: string
+    OrganizationRegistrationPageDto:
+      type: object
+      required:
+        - content
+        - pageable
+        - totalPages
+        - totalElements
+        - last
+        - size
+        - number
+        - sort
+        - numberOfElements
+        - first
+        - empty
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrganizationRegistrationDto'
+        pageable:
+          $ref: '#/components/schemas/PageableMetadataDto'
+        totalPages:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        last:
+          type: boolean
+        size:
+          type: integer
+          format: int32
+        number:
+          type: integer
+          format: int32
+        sort:
+          $ref: '#/components/schemas/SortMetadataDto'
+        numberOfElements:
+          type: integer
+          format: int32
+        first:
+          type: boolean
+        empty:
+          type: boolean
+    PageableMetadataDto:
+      type: object
+      required:
+        - offset
+        - sort
+        - pageNumber
+        - pageSize
+        - paged
+        - unpaged
+      properties:
+        offset:
+          type: integer
+          format: int64
+        sort:
+          $ref: '#/components/schemas/SortMetadataDto'
+        pageNumber:
+          type: integer
+          format: int32
+        pageSize:
+          type: integer
+          format: int32
+        paged:
+          type: boolean
+        unpaged:
+          type: boolean
+    SortMetadataDto:
+      type: object
+      required:
+        - empty
+        - sorted
+        - unsorted
+      properties:
+        empty:
+          type: boolean
+        sorted:
+          type: boolean
+        unsorted:
+          type: boolean
     OrganizationRegistrationRequestDto:
       type: object
       required:
