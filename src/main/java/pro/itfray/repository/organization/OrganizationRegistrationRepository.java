@@ -1,5 +1,7 @@
 package pro.itfray.repository.organization;
 
+import static pro.itfray.util.SpecificationUtils.likeValue;
+
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -97,7 +99,7 @@ public interface OrganizationRegistrationRepository
       String attribute, @Nullable String value) {
     return (reg, query, cb) ->
         Objects.nonNull(value)
-            ? cb.like(cb.lower(reg.get(attribute)), "%" + value.toLowerCase(Locale.ROOT) + "%")
+            ? cb.like(cb.lower(reg.get(attribute)), likeValue(value.toLowerCase(Locale.ROOT)))
             : null;
   }
 }

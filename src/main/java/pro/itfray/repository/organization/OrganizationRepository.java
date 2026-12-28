@@ -1,5 +1,7 @@
 package pro.itfray.repository.organization;
 
+import static pro.itfray.util.SpecificationUtils.likeValue;
+
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import java.util.Locale;
@@ -51,7 +53,7 @@ public interface OrganizationRepository
     return (org, query, cb) ->
         Objects.nonNull(name)
             ? cb.like(
-                cb.lower(org.get(Organization_.NAME)), "%" + name.toLowerCase(Locale.ROOT) + "%")
+                cb.lower(org.get(Organization_.NAME)), likeValue(name.toLowerCase(Locale.ROOT)))
             : null;
   }
 }
