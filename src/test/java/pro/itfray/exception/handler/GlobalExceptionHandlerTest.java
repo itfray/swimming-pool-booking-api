@@ -4,14 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import pro.itfray.dto.ErrorDto;
 import pro.itfray.exception.organization.registration.PendingRegistrationLimitExceededException;
-import pro.itfray.exception.organization.registration.RegistrationDuringCreationException;
 
 class GlobalExceptionHandlerTest {
 
@@ -44,19 +45,11 @@ class GlobalExceptionHandlerTest {
 
   @Test
   void shouldReturnLockedForConcurrentRegistration() {
-    ErrorDto response =
-        handler
-            .handleRegistrationDuringCreation(
-                new RegistrationDuringCreationException(new IllegalStateException()), request)
-            .getBody();
+    ResponseEntity<?> response =
+        handler.handleCannotAcquireLock(new CannotAcquireLockException(null));
 
     assertThat(response).isNotNull();
-    assertThat(response.getStatus()).isEqualTo(HttpStatus.LOCKED.value());
-    assertThat(response.getError())
-        .isEqualTo("The applicant is creating many concurrent applications in the same time");
-    assertThat(response.getPath()).isEqualTo(REQUEST_PATH);
-    assertThat(response.getTimestamp().getNano() % 1_000_000).isZero();
-    assertThat(response.getFields()).isNull();
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.LOCKED);
   }
 
   @Test

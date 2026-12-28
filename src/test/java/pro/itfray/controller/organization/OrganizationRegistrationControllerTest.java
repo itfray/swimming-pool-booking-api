@@ -25,6 +25,7 @@ import pro.itfray.domain.organization.registration.OrganizationRegistration;
 import pro.itfray.domain.organization.registration.OrganizationRegistrationFilter;
 import pro.itfray.domain.organization.registration.OrganizationRegistrationStatus;
 import pro.itfray.domain.user.User;
+import pro.itfray.dto.OrganizationRegistrationDecisionDto;
 import pro.itfray.dto.OrganizationRegistrationDto;
 import pro.itfray.dto.OrganizationRegistrationRequestDto;
 import pro.itfray.mapper.organization.OrganizationRegistrationFilterMapper;
@@ -124,6 +125,25 @@ class OrganizationRegistrationControllerTest {
         controller.getOrganizationRegistration(404L);
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+  }
+
+  @Test
+  @DisplayName("Should return a mapped terminal decision")
+  void shouldDecideRegistration() {
+    OrganizationRegistration registration = registration();
+    registration.setStatus(OrganizationRegistrationStatus.APPROVED);
+    when(service.decide(1L, OrganizationRegistrationStatus.APPROVED, null))
+        .thenReturn(Optional.of(registration));
+    OrganizationRegistrationDecisionDto decision =
+        new OrganizationRegistrationDecisionDto(
+            OrganizationRegistrationDecisionDto.StatusEnum.APPROVED);
+
+    ResponseEntity<OrganizationRegistrationDto> response =
+        controller.decideOrganizationRegistration(1L, decision);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getStatus().getValue()).isEqualTo("APPROVED");
   }
 
   private static OrganizationRegistration registration() {
