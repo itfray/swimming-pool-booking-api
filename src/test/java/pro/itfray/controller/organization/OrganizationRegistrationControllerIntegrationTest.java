@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -27,6 +28,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.support.PageableExecutionUtils;
@@ -40,7 +42,6 @@ import pro.itfray.domain.organization.registration.OrganizationRegistration;
 import pro.itfray.domain.organization.registration.OrganizationRegistrationStatus;
 import pro.itfray.domain.user.User;
 import pro.itfray.exception.organization.registration.PendingRegistrationLimitExceededException;
-import pro.itfray.exception.organization.registration.RegistrationDuringCreationException;
 import pro.itfray.filter.AddTraceIdFilter;
 import pro.itfray.mapper.organization.OrganizationRegistrationFilterMapper;
 import pro.itfray.mapper.organization.OrganizationRegistrationMapper;
@@ -216,8 +217,7 @@ class OrganizationRegistrationControllerIntegrationTest extends AbstractWebMvcIn
     @Test
     @DisplayName("Should return the concurrent registration error response")
     void shouldReturnRegistrationDuringCreationError() throws Exception {
-      when(service.submit(any()))
-          .thenThrow(new RegistrationDuringCreationException(new IllegalStateException()));
+      when(service.submit(any())).thenThrow(new CannotAcquireLockException(null));
 
       mockMvc
           .perform(
@@ -227,12 +227,6 @@ class OrganizationRegistrationControllerIntegrationTest extends AbstractWebMvcIn
                   .with(jwt())
                   .with(user(USER_UID.toString())))
           .andExpect(status().isLocked())
-          .andExpect(jsonPath("$.timestamp").isNotEmpty())
-          .andExpect(
-              jsonPath("$.error")
-                  .value(
-                      "The applicant is creating many concurrent applications in the same time"))
-          .andExpect(jsonPath("$.path").value(URI))
           .andExpect(jsonPath("$.fields").doesNotExist());
     }
 
@@ -244,8 +238,7 @@ class OrganizationRegistrationControllerIntegrationTest extends AbstractWebMvcIn
               post(URI)
                   .contentType(MediaType.APPLICATION_JSON)
                   .content(
-                      VALID_REQUEST.replace(
-                          "\"serviceCity\": \"Minsk\"", "\"serviceCity\": \"\""))
+                      VALID_REQUEST.replace("\"serviceCity\": \"Minsk\"", "\"serviceCity\": \"\""))
                   .with(jwt())
                   .with(user(USER_UID.toString())))
           .andExpect(status().isBadRequest())
@@ -305,10 +298,7 @@ class OrganizationRegistrationControllerIntegrationTest extends AbstractWebMvcIn
       when(service.get(1L)).thenReturn(Optional.of(registration()));
 
       mockMvc
-          .perform(
-              get(URI + "/1")
-                  .with(jwt())
-                  .with(user(USER_UID.toString())))
+          .perform(get(URI + "/1").with(jwt()).with(user(USER_UID.toString())))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.id").value(1L))
           .andExpect(jsonPath("$.applicantUid").value(USER_UID.toString()))
@@ -322,10 +312,7 @@ class OrganizationRegistrationControllerIntegrationTest extends AbstractWebMvcIn
           .thenThrow(new AccessDeniedException("Another applicant's registration"));
 
       mockMvc
-          .perform(
-              get(URI + "/1")
-                  .with(jwt())
-                  .with(user(USER_UID.toString())))
+          .perform(get(URI + "/1").with(jwt()).with(user(USER_UID.toString())))
           .andExpect(status().isForbidden());
     }
 
@@ -335,11 +322,28 @@ class OrganizationRegistrationControllerIntegrationTest extends AbstractWebMvcIn
       when(service.get(404L)).thenReturn(Optional.empty());
 
       mockMvc
+          .perform(get(URI + "/404").with(jwt()).with(user(USER_UID.toString())))
+          .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("Should decide a registration")
+    void shouldDecideRegistration() throws Exception {
+      OrganizationRegistration registration = registration();
+      registration.setStatus(OrganizationRegistrationStatus.APPROVED);
+      when(service.decide(1L, OrganizationRegistrationStatus.APPROVED, null))
+          .thenReturn(Optional.of(registration));
+
+      mockMvc
           .perform(
-              get(URI + "/404")
+              patch(URI + "/1")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"status\":\"APPROVED\"}")
                   .with(jwt())
                   .with(user(USER_UID.toString())))
-          .andExpect(status().isNotFound());
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.id").value(1L))
+          .andExpect(jsonPath("$.status").value("APPROVED"));
     }
   }
 

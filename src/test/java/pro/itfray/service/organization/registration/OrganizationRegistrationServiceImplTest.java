@@ -11,7 +11,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -25,18 +24,19 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import pro.itfray.domain.organization.Organization;
+import pro.itfray.domain.organization.UserOrganizationMembership;
 import pro.itfray.domain.organization.registration.OrganizationRegistration;
 import pro.itfray.domain.organization.registration.OrganizationRegistrationFilter;
 import pro.itfray.domain.organization.registration.OrganizationRegistrationStatus;
 import pro.itfray.domain.user.User;
+import pro.itfray.exception.organization.registration.InvalidRegistrationDecisionException;
 import pro.itfray.exception.organization.registration.PendingRegistrationLimitExceededException;
-import pro.itfray.repository.UserRepository;
+import pro.itfray.exception.organization.registration.TerminalRegistrationDecisionException;
 import pro.itfray.repository.organization.OrganizationRegistrationRepository;
+import pro.itfray.repository.organization.OrganizationRepository;
+import pro.itfray.repository.organization.UserOrganizationMembershipRepository;
 import pro.itfray.service.user.UserOwnershipService;
 
 @ExtendWith(MockitoExtension.class)
@@ -47,9 +47,11 @@ class OrganizationRegistrationServiceImplTest {
   private static final Instant NOW = Instant.parse("2026-12-16T10:00:00Z");
 
   @Mock OrganizationRegistrationRepository registrationRepository;
+  @Mock OrganizationRepository organizationRepository;
+  @Mock UserOrganizationMembershipRepository membershipRepository;
 
   @Mock UserOwnershipService userOwnershipService;
-  @Mock UserRepository userRepository;
+  @Mock OrganizationRegistrationOwnershipService ownershipService;
 
   Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
@@ -59,7 +61,13 @@ class OrganizationRegistrationServiceImplTest {
   void setUpService() {
     service =
         new OrganizationRegistrationServiceImpl(
-            registrationRepository, userOwnershipService, clock, PENDING_LIMIT);
+            registrationRepository,
+            organizationRepository,
+            membershipRepository,
+            userOwnershipService,
+            ownershipService,
+            clock,
+            PENDING_LIMIT);
   }
 
   @AfterEach
@@ -125,12 +133,12 @@ class OrganizationRegistrationServiceImplTest {
   }
 
   @Test
+  @SuppressWarnings("unchecked")
   @DisplayName("Should scope a registration page to the authenticated applicant")
   void shouldScopeRegistrationListToApplicant() {
     UUID applicantUid = UUID.randomUUID();
-    User applicant = User.builder().uid(applicantUid).build();
-    setAuthentication(applicantUid.toString(), "ROLE_USER");
-    when(userOwnershipService.getCurrentUser()).thenReturn(applicant);
+    when(ownershipService.getApplicantScope())
+        .thenReturn(OrganizationRegistrationRepository.applicantUidEquals(applicantUid));
     Pageable pageable = PageRequest.of(0, 20);
     when(registrationRepository.findAll(any(Specification.class), eq(pageable)))
         .thenReturn(Page.empty(pageable));
@@ -143,63 +151,88 @@ class OrganizationRegistrationServiceImplTest {
   }
 
   @Test
-  @DisplayName("Should allow administrators to retrieve registration applications across applicants")
-  void shouldUnscopeRegistrationListForAdministrator() {
-    setAuthentication(UUID.randomUUID().toString(), "ROLE_ADMIN");
-    Pageable pageable = PageRequest.of(0, 20);
-    when(registrationRepository.findAll(any(Specification.class), eq(pageable)))
-        .thenReturn(Page.empty(pageable));
-
-    Page<OrganizationRegistration> result =
-        service.getAll(OrganizationRegistrationFilter.builder().build(), pageable);
-
-    assertThat(result).isEmpty();
-  }
-
-  @Test
-  @DisplayName("Should retrieve an application for its owning applicant")
-  void shouldRetrieveOwnedRegistration() {
-    UUID applicantUid = UUID.randomUUID();
-    setAuthentication(applicantUid.toString(), "ROLE_USER");
-    User applicant = User.builder().uid(applicantUid).build();
+  @DisplayName("Should retrieve an application")
+  void shouldRetrieveRegistration() {
     OrganizationRegistration registration = registration("Pool House");
-    registration.setApplicant(applicant);
-    when(userOwnershipService.getCurrentUser()).thenReturn(applicant);
     when(registrationRepository.findById(1L)).thenReturn(Optional.of(registration));
 
     assertThat(service.get(1L)).contains(registration);
   }
 
   @Test
-  @DisplayName("Should deny an applicant detail request for another applicant")
-  void shouldDenyForeignRegistrationDetail() {
-    UUID callerUid = UUID.randomUUID();
-    UUID ownerUid = UUID.randomUUID();
-    setAuthentication(callerUid.toString(), "ROLE_USER");
-    User caller = User.builder().uid(callerUid).build();
-    OrganizationRegistration registration = registration("Pool House");
-    registration.setApplicant(User.builder().uid(ownerUid).build());
-    when(userOwnershipService.getCurrentUser()).thenReturn(caller);
-    when(registrationRepository.findById(1L)).thenReturn(Optional.of(registration));
-
-    assertThatThrownBy(() -> service.get(1L))
-        .isInstanceOf(AccessDeniedException.class);
-  }
-
-  @Test
   @DisplayName("Should return empty detail for an unknown application")
   void shouldReturnEmptyForUnknownRegistration() {
-    setAuthentication(UUID.randomUUID().toString(), "ROLE_USER");
     when(registrationRepository.findById(404L)).thenReturn(Optional.empty());
 
     assertThat(service.get(404L)).isEmpty();
   }
 
-  private static void setAuthentication(String name, String authority) {
-    Authentication authentication =
-        new UsernamePasswordAuthenticationToken(
-            name, "n/a", List.of(new SimpleGrantedAuthority(authority)));
-    SecurityContextHolder.getContext().setAuthentication(authentication);
+  @Test
+  @DisplayName("Should approve a pending registration and create an owned organization")
+  void shouldApproveRegistration() {
+    User applicant = User.builder().id(7L).uid(UUID.randomUUID()).build();
+    OrganizationRegistration registration = registration("Pool House");
+    registration.setId(1L);
+    registration.setApplicant(applicant);
+    registration.setDecisionReason("stale rejection reason");
+    when(registrationRepository.findById(1L)).thenReturn(Optional.of(registration));
+    when(organizationRepository.saveAndFlush(any(Organization.class)))
+        .thenAnswer(invocation -> {
+          Organization organization = invocation.getArgument(0);
+          organization.setId(12L);
+          return organization;
+        });
+    when(membershipRepository.saveAndFlush(any(UserOrganizationMembership.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+    when(registrationRepository.save(registration)).thenReturn(registration);
+
+    Optional<OrganizationRegistration> result =
+        service.decide(1L, OrganizationRegistrationStatus.APPROVED, null);
+
+    assertThat(result).contains(registration);
+    assertThat(registration.getStatus()).isEqualTo(OrganizationRegistrationStatus.APPROVED);
+    assertThat(registration.getDecisionReason()).isNull();
+    verify(organizationRepository).saveAndFlush(any(Organization.class));
+    verify(membershipRepository).saveAndFlush(any(UserOrganizationMembership.class));
+  }
+
+  @Test
+  @DisplayName("Should reject a pending registration with a reason")
+  void shouldRejectRegistrationWithReason() {
+    OrganizationRegistration registration = registration("Pool House");
+    registration.setId(1L);
+    when(registrationRepository.findById(1L)).thenReturn(Optional.of(registration));
+    when(registrationRepository.save(registration)).thenReturn(registration);
+
+    Optional<OrganizationRegistration> result =
+        service.decide(1L, OrganizationRegistrationStatus.REJECTED, "Incomplete documents");
+
+    assertThat(result).contains(registration);
+    assertThat(registration.getStatus()).isEqualTo(OrganizationRegistrationStatus.REJECTED);
+    assertThat(registration.getDecisionReason()).isEqualTo("Incomplete documents");
+  }
+
+  @Test
+  @DisplayName("Should reject decisions repeated on a terminal registration")
+  void shouldRejectRepeatDecision() {
+    OrganizationRegistration registration = registration("Pool House");
+    registration.setId(1L);
+    registration.setStatus(OrganizationRegistrationStatus.REJECTED);
+    when(registrationRepository.findById(1L)).thenReturn(Optional.of(registration));
+
+    assertThatThrownBy(() -> service.decide(1L, OrganizationRegistrationStatus.APPROVED, null))
+        .isInstanceOf(TerminalRegistrationDecisionException.class);
+  }
+
+  @Test
+  @DisplayName("Should reject an empty rejection reason")
+  void shouldRejectEmptyRejectionReason() {
+    OrganizationRegistration registration = registration("Pool House");
+    registration.setId(1L);
+    when(registrationRepository.findById(1L)).thenReturn(Optional.of(registration));
+
+    assertThatThrownBy(() -> service.decide(1L, OrganizationRegistrationStatus.REJECTED, " "))
+        .isInstanceOf(InvalidRegistrationDecisionException.class);
   }
 
   private static OrganizationRegistration registration(String name) {

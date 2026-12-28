@@ -1,5 +1,7 @@
 package pro.itfray.mapper.organization;
 
+import static pro.itfray.dto.OrganizationRegistrationFilterDto.StatusEnum;
+
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -34,8 +36,11 @@ public interface OrganizationRegistrationFilterMapper {
   /** Converts an API status enum to a domain status. */
   @Nullable
   @Named("toStatus")
-  default OrganizationRegistrationStatus toStatus(
-      OrganizationRegistrationFilterDto.StatusEnum status) {
+  default OrganizationRegistrationStatus toStatus(@Nullable StatusEnum status) {
+    if (status == null) {
+      return null;
+    }
+
     return OrganizationRegistrationStatus.valueOf(status.name());
   }
 

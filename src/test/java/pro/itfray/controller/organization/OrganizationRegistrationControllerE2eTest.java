@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.notNullValue;
 import io.restassured.response.Response;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -27,6 +28,8 @@ import pro.itfray.domain.organization.registration.OrganizationRegistrationStatu
 import pro.itfray.domain.user.User;
 import pro.itfray.repository.UserRepository;
 import pro.itfray.repository.organization.OrganizationRegistrationRepository;
+import pro.itfray.repository.organization.OrganizationRepository;
+import pro.itfray.repository.organization.UserOrganizationMembershipRepository;
 
 class OrganizationRegistrationControllerE2eTest extends AbstractE2eTest {
 
@@ -58,6 +61,8 @@ class OrganizationRegistrationControllerE2eTest extends AbstractE2eTest {
   @Autowired UserRepository userRepository;
 
   @Autowired OrganizationRegistrationRepository registrationRepository;
+  @Autowired OrganizationRepository organizationRepository;
+  @Autowired UserOrganizationMembershipRepository membershipRepository;
 
   @Autowired Clock clock;
 
@@ -161,9 +166,15 @@ class OrganizationRegistrationControllerE2eTest extends AbstractE2eTest {
   void shouldListOnlyOwnedApplications() {
     user = saveUser(USER_UID);
     User otherUser = saveUser(OTHER_USER_UID);
-    saveRegistration(user, "Owned Pool", OrganizationRegistrationStatus.PENDING,
+    saveRegistration(
+        user,
+        "Owned Pool",
+        OrganizationRegistrationStatus.PENDING,
         LocalDateTime.parse("2026-12-16T10:00:00"));
-    saveRegistration(otherUser, "Other Pool", OrganizationRegistrationStatus.PENDING,
+    saveRegistration(
+        otherUser,
+        "Other Pool",
+        OrganizationRegistrationStatus.PENDING,
         LocalDateTime.parse("2026-12-16T11:00:00"));
 
     given()
@@ -185,9 +196,20 @@ class OrganizationRegistrationControllerE2eTest extends AbstractE2eTest {
   @DisplayName("Should filter applications and return the newest application first")
   void shouldFilterAndSortApplications() {
     user = saveUser(USER_UID);
-    saveRegistration(user, "Old Pool", OrganizationRegistrationStatus.PENDING,
+    saveRegistration(
+        user,
+        "Old Pool",
+        OrganizationRegistrationStatus.PENDING,
         LocalDateTime.parse("2026-12-16T09:00:00"));
-    saveRegistration(user, "Pool House", OrganizationRegistrationStatus.APPROVED,
+    saveRegistration(
+        user,
+        "Pool Mission",
+        OrganizationRegistrationStatus.APPROVED,
+        LocalDateTime.parse("2026-12-16T09:00:00"));
+    saveRegistration(
+        user,
+        "Pool House",
+        OrganizationRegistrationStatus.APPROVED,
         LocalDateTime.parse("2026-12-16T10:00:00"));
 
     given()
@@ -199,7 +221,7 @@ class OrganizationRegistrationControllerE2eTest extends AbstractE2eTest {
         .get(URL)
         .then()
         .statusCode(200)
-        .body("content.size()", equalTo(1))
+        .body("content.size()", equalTo(2))
         .body("content[0].name", equalTo("Pool House"))
         .body("content[0].status", equalTo("APPROVED"));
   }
@@ -210,10 +232,16 @@ class OrganizationRegistrationControllerE2eTest extends AbstractE2eTest {
     user = saveUser(USER_UID);
     User otherUser = saveUser(OTHER_USER_UID);
     OrganizationRegistration owned =
-        saveRegistration(user, "Owned Pool", OrganizationRegistrationStatus.PENDING,
+        saveRegistration(
+            user,
+            "Owned Pool",
+            OrganizationRegistrationStatus.PENDING,
             LocalDateTime.parse("2026-12-16T10:00:00"));
     OrganizationRegistration foreign =
-        saveRegistration(otherUser, "Other Pool", OrganizationRegistrationStatus.PENDING,
+        saveRegistration(
+            otherUser,
+            "Other Pool",
+            OrganizationRegistrationStatus.PENDING,
             LocalDateTime.parse("2026-12-16T11:00:00"));
 
     given()
@@ -245,10 +273,16 @@ class OrganizationRegistrationControllerE2eTest extends AbstractE2eTest {
   void shouldAllowAdministratorToListAndViewApplications() {
     User firstUser = saveUser(USER_UID);
     User secondUser = saveUser(OTHER_USER_UID);
-    saveRegistration(firstUser, "First Pool", OrganizationRegistrationStatus.PENDING,
+    saveRegistration(
+        firstUser,
+        "First Pool",
+        OrganizationRegistrationStatus.PENDING,
         LocalDateTime.parse("2026-12-16T10:00:00"));
     OrganizationRegistration second =
-        saveRegistration(secondUser, "Second Pool", OrganizationRegistrationStatus.APPROVED,
+        saveRegistration(
+            secondUser,
+            "Second Pool",
+            OrganizationRegistrationStatus.APPROVED,
             LocalDateTime.parse("2026-12-16T11:00:00"));
     String adminToken = getToken(ADMIN_USERNAME, ADMIN_PASSWORD);
 
@@ -268,6 +302,151 @@ class OrganizationRegistrationControllerE2eTest extends AbstractE2eTest {
         .statusCode(200)
         .body("applicantUid", equalTo(OTHER_USER_UID.toString()))
         .body("name", equalTo("Second Pool"));
+  }
+
+  @Test
+  @DisplayName("Should approve and reject registrations with terminal persistence")
+  void shouldDecideRegistrations() {
+    User applicant = saveUser(USER_UID);
+    OrganizationRegistration approved =
+        saveRegistration(
+            applicant,
+            "Approved Pool",
+            OrganizationRegistrationStatus.PENDING,
+            LocalDateTime.parse("2026-12-16T10:00:00"));
+    OrganizationRegistration rejected =
+        saveRegistration(
+            applicant,
+            "Rejected Pool",
+            OrganizationRegistrationStatus.PENDING,
+            LocalDateTime.parse("2026-12-16T11:00:00"));
+    String adminToken = getToken(ADMIN_USERNAME, ADMIN_PASSWORD);
+
+    given()
+        .header("Authorization", "Bearer " + adminToken)
+        .contentType("application/json")
+        .body("{\"status\":\"APPROVED\"}")
+        .when()
+        .patch(URL + "/" + approved.getId())
+        .then()
+        .statusCode(200)
+        .body("status", equalTo("APPROVED"));
+
+    assertThat(organizationRepository.findAll()).hasSize(1);
+    assertThat(membershipRepository.findAll()).hasSize(1);
+    Long organizationId = organizationRepository.findAll().get(0).getId();
+    assertThat(
+            membershipRepository.existsByOrganizationIdAndUserUid(
+                Objects.requireNonNull(organizationId), USER_UID))
+        .isTrue();
+
+    given()
+        .header("Authorization", "Bearer " + adminToken)
+        .contentType("application/json")
+        .body("{\"status\":\"REJECTED\",\"reason\":\"Incomplete documents\"}")
+        .when()
+        .patch(URL + "/" + rejected.getId())
+        .then()
+        .statusCode(200)
+        .body("status", equalTo("REJECTED"));
+
+    OrganizationRegistration rejectedAfter =
+        registrationRepository.findById(Objects.requireNonNull(rejected.getId())).orElseThrow();
+    assertThat(rejectedAfter.getDecisionReason()).isEqualTo("Incomplete documents");
+    assertThat(organizationRepository.findAll()).hasSize(1);
+
+    given()
+        .header("Authorization", "Bearer " + adminToken)
+        .contentType("application/json")
+        .body("{\"status\":\"APPROVED\"}")
+        .when()
+        .patch(URL + "/" + approved.getId())
+        .then()
+        .statusCode(409);
+  }
+
+  @Test
+  @SneakyThrows
+  @DisplayName("Should reject the concurrent approvals for the same registration")
+  void shouldEnforceExactlyOnceApproval() {
+    User applicant = saveUser(USER_UID);
+    OrganizationRegistration approved =
+        saveRegistration(
+            applicant,
+            "Approved Pool",
+            OrganizationRegistrationStatus.PENDING,
+            LocalDateTime.parse("2026-12-16T10:00:00"));
+    String adminToken = getToken(ADMIN_USERNAME, ADMIN_PASSWORD);
+
+    final var responseStatusCount = new ConcurrentHashMap<Integer, Integer>();
+    ExecutorService executorService = Executors.newFixedThreadPool(6);
+    final var latch = new CountDownLatch(6);
+
+    IntStream.rangeClosed(1, 6)
+        .forEach(i ->
+            executorService.execute(() -> {
+              Response response =
+                  given()
+                      .header("Authorization", "Bearer " + adminToken)
+                      .contentType("application/json")
+                      .body("{\"status\":\"APPROVED\"}")
+                      .when()
+                      .patch(URL + "/" + approved.getId());
+
+              int statusCode = response.getStatusCode();
+              responseStatusCount.merge(statusCode, 1, Integer::sum);
+              latch.countDown();
+            }));
+
+    latch.await();
+    executorService.shutdown();
+
+    assertThat(responseStatusCount)
+        .hasSizeGreaterThan(1)
+        .containsKey(HttpStatus.OK.value())
+        .containsKey(HttpStatus.LOCKED.value());
+
+    assertThat(organizationRepository.findAll())
+        .as("Concurrent approvals cannot create the same organization multiple times")
+        .hasSize(1);
+    assertThat(membershipRepository.findAll())
+        .as("Concurrent approvals cannot create the same membership multiple times")
+        .hasSize(1);
+
+    Long organizationId = organizationRepository.findAll().get(0).getId();
+    assertThat(
+            membershipRepository.existsByOrganizationIdAndUserUid(
+                Objects.requireNonNull(organizationId), USER_UID))
+        .isTrue();
+  }
+
+  @Test
+  @DisplayName("Should reject unauthenticated and non-administrator decisions")
+  void shouldAuthorizeDecisions() {
+    user = saveUser(USER_UID);
+    OrganizationRegistration registration =
+        saveRegistration(
+            user,
+            "Pool House",
+            OrganizationRegistrationStatus.PENDING,
+            LocalDateTime.parse("2026-12-16T10:00:00"));
+
+    given()
+        .contentType("application/json")
+        .body("{\"status\":\"APPROVED\"}")
+        .when()
+        .patch(URL + "/" + registration.getId())
+        .then()
+        .statusCode(401);
+
+    given()
+        .header("Authorization", "Bearer " + token)
+        .contentType("application/json")
+        .body("{\"status\":\"APPROVED\"}")
+        .when()
+        .patch(URL + "/" + registration.getId())
+        .then()
+        .statusCode(403);
   }
 
   @Test
@@ -337,7 +516,9 @@ class OrganizationRegistrationControllerE2eTest extends AbstractE2eTest {
   }
 
   private void clear() {
+    membershipRepository.deleteAll();
     registrationRepository.deleteAll();
+    organizationRepository.deleteAll();
     userRepository.deleteAll();
   }
 }

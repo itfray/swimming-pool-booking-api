@@ -11,6 +11,8 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.RestController;
 import pro.itfray.api.OrganizationRegistrationApi;
 import pro.itfray.domain.organization.registration.OrganizationRegistrationFilter;
+import pro.itfray.domain.organization.registration.OrganizationRegistrationStatus;
+import pro.itfray.dto.OrganizationRegistrationDecisionDto;
 import pro.itfray.dto.OrganizationRegistrationDto;
 import pro.itfray.dto.OrganizationRegistrationFilterDto;
 import pro.itfray.dto.OrganizationRegistrationPageDto;
@@ -59,6 +61,18 @@ public class OrganizationRegistrationController implements OrganizationRegistrat
   public ResponseEntity<OrganizationRegistrationDto> getOrganizationRegistration(Long id) {
     return service
         .get(id)
+        .map(mapper::toDto)
+        .map(ResponseEntity::ok)
+        .orElse(ResponseEntity.notFound().build());
+  }
+
+  @Override
+  public ResponseEntity<OrganizationRegistrationDto> decideOrganizationRegistration(
+      Long id, OrganizationRegistrationDecisionDto decision) {
+    OrganizationRegistrationStatus status =
+        OrganizationRegistrationStatus.valueOf(decision.getStatus().getValue());
+    return service
+        .decide(id, status, decision.getReason())
         .map(mapper::toDto)
         .map(ResponseEntity::ok)
         .orElse(ResponseEntity.notFound().build());

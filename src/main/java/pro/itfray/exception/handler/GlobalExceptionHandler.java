@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -15,8 +16,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pro.itfray.dto.ErrorDto;
 import pro.itfray.dto.ValidationFieldErrorDto;
+import pro.itfray.exception.organization.registration.InvalidRegistrationDecisionException;
 import pro.itfray.exception.organization.registration.PendingRegistrationLimitExceededException;
-import pro.itfray.exception.organization.registration.RegistrationDuringCreationException;
+import pro.itfray.exception.organization.registration.TerminalRegistrationDecisionException;
 
 /** Formats known API exceptions as structured JSON responses. */
 @RestControllerAdvice
@@ -59,14 +61,33 @@ public class GlobalExceptionHandler {
         null);
   }
 
-  /** Handles concurrent registration attempts by the same applicant. */
-  @ExceptionHandler(RegistrationDuringCreationException.class)
-  public ResponseEntity<ErrorDto> handleRegistrationDuringCreation(
-      @SuppressWarnings("unused") RegistrationDuringCreationException exception,
+  /** Handles concurrent change attempts for the same resource. */
+  @ExceptionHandler(CannotAcquireLockException.class)
+  public ResponseEntity<Object> handleCannotAcquireLock(
+      @SuppressWarnings("unused") CannotAcquireLockException exception) {
+    return ResponseEntity.status(HttpStatus.LOCKED).build();
+  }
+
+  /** Handles invalid organization registration decisions. */
+  @ExceptionHandler(InvalidRegistrationDecisionException.class)
+  public ResponseEntity<ErrorDto> handleInvalidRegistrationDecision(
+      @SuppressWarnings("unused") InvalidRegistrationDecisionException exception,
       HttpServletRequest request) {
     return errorResponse(
-        HttpStatus.LOCKED,
-        "The applicant is creating many concurrent applications in the same time",
+        HttpStatus.BAD_REQUEST,
+        "A rejected registration requires a non-blank reason",
+        request,
+        null);
+  }
+
+  /** Handles attempts to repeat a terminal organization registration decision. */
+  @ExceptionHandler(TerminalRegistrationDecisionException.class)
+  public ResponseEntity<ErrorDto> handleTerminalRegistrationDecision(
+      @SuppressWarnings("unused") TerminalRegistrationDecisionException exception,
+      HttpServletRequest request) {
+    return errorResponse(
+        HttpStatus.CONFLICT,
+        "The organization registration application already has a terminal decision",
         request,
         null);
   }
