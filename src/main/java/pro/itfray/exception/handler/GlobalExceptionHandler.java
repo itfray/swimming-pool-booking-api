@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +22,7 @@ import pro.itfray.exception.organization.registration.PendingRegistrationLimitEx
 import pro.itfray.exception.organization.registration.TerminalRegistrationDecisionException;
 
 /** Formats known API exceptions as structured JSON responses. */
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -65,6 +67,7 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(CannotAcquireLockException.class)
   public ResponseEntity<Object> handleCannotAcquireLock(
       @SuppressWarnings("unused") CannotAcquireLockException exception) {
+    log.debug("Concurrent change attempts were made to modify the same resource", exception);
     return ResponseEntity.status(HttpStatus.LOCKED).build();
   }
 

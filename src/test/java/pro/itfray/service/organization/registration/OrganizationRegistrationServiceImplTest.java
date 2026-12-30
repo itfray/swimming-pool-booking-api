@@ -83,7 +83,7 @@ class OrganizationRegistrationServiceImplTest {
     when(registrationRepository.countByApplicantAndStatus(
             applicant, OrganizationRegistrationStatus.PENDING))
         .thenReturn(0L);
-    when(registrationRepository.save(any(OrganizationRegistration.class)))
+    when(registrationRepository.saveAndFlush(any(OrganizationRegistration.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
     OrganizationRegistration registration = registration("Pool House");
 
@@ -92,7 +92,7 @@ class OrganizationRegistrationServiceImplTest {
     assertThat(submitted.getApplicant()).isSameAs(applicant);
     assertThat(submitted.getStatus()).isEqualTo(OrganizationRegistrationStatus.PENDING);
     assertThat(submitted.getSubmittedAt()).isEqualTo(LocalDateTime.ofInstant(NOW, ZoneOffset.UTC));
-    verify(registrationRepository).save(registration);
+    verify(registrationRepository).saveAndFlush(registration);
   }
 
   @Test
@@ -121,7 +121,7 @@ class OrganizationRegistrationServiceImplTest {
     when(registrationRepository.countByApplicantAndStatus(
             secondApplicant, OrganizationRegistrationStatus.PENDING))
         .thenReturn(0L);
-    when(registrationRepository.save(any(OrganizationRegistration.class)))
+    when(registrationRepository.saveAndFlush(any(OrganizationRegistration.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
     OrganizationRegistration first = registration("First Pool");

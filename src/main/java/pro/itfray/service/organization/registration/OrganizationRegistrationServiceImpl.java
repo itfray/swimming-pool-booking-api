@@ -1,10 +1,14 @@
 package pro.itfray.service.organization.registration;
 
+import io.micrometer.observation.annotation.ObservationKeyValue;
+import io.micrometer.observation.annotation.Observed;
+import io.micrometer.observation.aop.Cardinality;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -31,6 +35,7 @@ import pro.itfray.repository.organization.UserOrganizationMembershipRepository;
 import pro.itfray.service.user.UserOwnershipService;
 
 /** Implementation of organization registration submission. */
+@Slf4j
 @Service
 @NullMarked
 @RequiredArgsConstructor
@@ -45,8 +50,12 @@ public class OrganizationRegistrationServiceImpl implements OrganizationRegistra
   private final int pendingRegistrationLimit;
 
   @Override
+  @Observed(name = "organization.registration.submit")
   @Transactional(isolation = Isolation.SERIALIZABLE)
-  public OrganizationRegistration submit(OrganizationRegistration registration) {
+  public OrganizationRegistration submit(
+      @ObservationKeyValue(value = "name", expression = "name")
+          @ObservationKeyValue(value = "email", expression = "contactEmail")
+          OrganizationRegistration registration) {
     User applicant = userOwnershipService.getCurrentUser();
 
     long pendingCount =
@@ -59,13 +68,26 @@ public class OrganizationRegistrationServiceImpl implements OrganizationRegistra
 
     registration.setApplicant(applicant);
     registration.setSubmittedAt(LocalDateTime.now(clock));
-    return registrationRepository.save(registration);
+    registration = registrationRepository.saveAndFlush(registration);
+
+    log.debug("An organization registration '{}' was created", registration.getId());
+
+    return registration;
   }
 
   @Override
   @Transactional(readOnly = true)
+  @Observed(name = "organization.registration.get.all")
   public Page<OrganizationRegistration> getAll(
-      OrganizationRegistrationFilter filter, Pageable pageable) {
+      @ObservationKeyValue(value = "name", expression = "name ?: 'none'")
+          @ObservationKeyValue(
+              value = "status",
+              expression = "status ?: 'none'",
+              cardinality = Cardinality.LOW)
+          OrganizationRegistrationFilter filter,
+      @ObservationKeyValue(value = "page", expression = "pageNumber")
+          @ObservationKeyValue(value = "size", expression = "pageSize")
+          Pageable pageable) {
     Specification<OrganizationRegistration> specification =
         ownershipService
             .getApplicantScope()
@@ -95,16 +117,21 @@ public class OrganizationRegistrationServiceImpl implements OrganizationRegistra
 
   @Override
   @Transactional(readOnly = true)
+  @Observed(name = "organization.registration.get")
   @PostAuthorize("@organizationRegistrationOwnershipService.isOwner(returnObject.orElse(null))")
-  public Optional<OrganizationRegistration> get(Long id) {
+  public Optional<OrganizationRegistration> get(@ObservationKeyValue("id") Long id) {
     return registrationRepository.findById(id);
   }
 
   @Override
   @PreAuthorize("hasRole('ADMIN')")
   @Transactional(isolation = Isolation.REPEATABLE_READ)
+  @Observed(name = "organization.registration.decide")
   public Optional<OrganizationRegistration> decide(
-      Long id, OrganizationRegistrationStatus status, @Nullable String reason) {
+      @ObservationKeyValue("id") Long id,
+      @ObservationKeyValue(value = "status", cardinality = Cardinality.LOW)
+          OrganizationRegistrationStatus status,
+      @Nullable String reason) {
     Optional<OrganizationRegistration> found = registrationRepository.findById(id);
     if (found.isEmpty()) {
       return Optional.empty();
@@ -137,8 +164,19 @@ public class OrganizationRegistrationServiceImpl implements OrganizationRegistra
       }
       registration.setDecisionReason(reason);
     } else {
+      log.warn(
+          "An invalid decision '{}' status was attempted for organization registration '{}'",
+          status,
+          registration.getId());
+
       throw new InvalidRegistrationDecisionException();
     }
+
+    log.debug(
+        "The status of the '{}' organization registration was changed from '{}' to '{}'",
+        registration.getId(),
+        registration.getStatus(),
+        status);
 
     registration.setStatus(status);
     return Optional.of(registrationRepository.save(registration));
